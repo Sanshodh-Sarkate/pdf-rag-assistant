@@ -24,3 +24,10 @@ langgraph-checkpoint-cassandra
 ## for the  pgvector  
 langchain-postgres 
 
+docx2txt 
+beautifulsoup4
+
+  
+
+  
+

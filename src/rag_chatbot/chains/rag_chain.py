@@ -14,14 +14,16 @@ def format_documents(documents):
 
     for doc in documents:
         source = doc.metadata.get("source", "Unknown source")
-        # page = doc.metadata.get("page", "Unknown page")
-        page = int(float(doc.metadata.get("page", "Unknown page")))
-        # print(type(page))
-        # print(page)
+        raw_page = doc.metadata.get("page")
+
+        if isinstance(raw_page, (int, float)):
+            page_line = f"Page: {int(raw_page)}\n"
+        else:
+            page_line = ""
+
         content = f"""
 Source: {source}
-Page: {page}
-
+{page_line}
 Content:
 {doc.page_content}
 """
