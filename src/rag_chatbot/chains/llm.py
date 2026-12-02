@@ -9,7 +9,7 @@ def get_llm():
         raise ValueError("GROQ_API_KEY is missing from .env file")
 
     try:
-        llm = ChatGroq(model="open  ai/gpt-oss-20b", temperature=0, groq_api_key=groq_api_key)
+        llm = ChatGroq(model="openai/gpt-oss-20b", temperature=0, groq_api_key=groq_api_key)
         return llm
     except Exception as e:
         raise RuntimeError(f"Failed to initialize ChatGroq LLM: {e}") from e 
