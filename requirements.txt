@@ -21,3 +21,6 @@ langchain_core
 langgraph
 langgraph-checkpoint-cassandra
 
+## for the  pgvector  
+langchain-postgres 
+
