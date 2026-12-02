@@ -1,53 +1,57 @@
-from langchain_community.vectorstores import Cassandra
+import os
+from dotenv import load_dotenv
+from langchain_postgres import PGVector
 
-from rag_chatbot.database.cassandra_client import connect_to_cassandra
 from rag_chatbot.data_ingestion.embeddings import get_embedding_model
 
-# this for getting the vector store
-def get_vector_store():
-    try:
-        # Connect to Astra DB
-        connect_to_cassandra()
+load_dotenv()
 
-        # Load embedding model
+COLLECTION_NAME = "rag_documents"
+
+
+def get_vector_store() -> PGVector:
+    """Connect to PostgreSQL + PGVector and return the vector store."""
+    database_url = os.getenv("DATABASE_URL")
+    if not database_url:
+        raise ValueError("DATABASE_URL is missing from .env file")
+
+    try:
         embedding_model = get_embedding_model()
 
-        # Create Cassandra vector store
-        vector_store = Cassandra(
-            embedding=embedding_model,
-            table_name="pdf_rag_documents"
+        vector_store = PGVector(
+            embeddings=embedding_model,
+            collection_name=COLLECTION_NAME,
+            connection=database_url,
+            use_jsonb=True,
         )
-
         return vector_store
     except Exception as e:
-        raise RuntimeError(f"Failed to initialize Cassandra vector store: {e}") from e
+        raise RuntimeError(f"Failed to initialize PGVector store: {e}") from e
 
 
-## Storing the embeddings in the Db  
-def store_documents(chunks):
+def store_documents(chunks, knowledge_base_id: str = "default"):
+    """Tag chunks with knowledge_base_id and store them in PGVector."""
     if not chunks:
         print("No document chunks to store.")
         return None
 
     try:
-        vector_store = get_vector_store()
+        for chunk in chunks:
+            chunk.metadata["knowledge_base_id"] = knowledge_base_id
 
-        # Store text chunks and their embeddings
+        vector_store = get_vector_store()
         inserted_ids = vector_store.add_documents(chunks)
 
-        print(f"Successfully stored {len(inserted_ids)} chunks in Astra DB.")
-
+        print(f"Successfully stored {len(inserted_ids)} chunks in PGVector.")
         return vector_store
     except Exception as e:
-        raise RuntimeError(f"Failed to store documents in Astra DB: {e}") from e
+        raise RuntimeError(f"Failed to store documents in PGVector: {e}") from e
 
 
 if __name__ == "__main__":
-
     from rag_chatbot.data_ingestion.pdf_loader import load_pdf_documents
     from rag_chatbot.data_ingestion.text_splitter import split_documents
 
     documents = load_pdf_documents()
     chunks = split_documents(documents)
-
-    vector_store = store_documents(chunks)
+    store_documents(chunks, knowledge_base_id="default")
