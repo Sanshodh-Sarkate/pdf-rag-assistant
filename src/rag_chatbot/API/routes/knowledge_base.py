@@ -1,4 +1,3 @@
-from aiohttp import payload
 import shutil 
 from pathlib import Path  
 
@@ -35,7 +34,7 @@ def _process_source_in_background(source_id: str, kb_id:str,  target: str) -> No
         db =  get_session_factory()()
 
         try: 
-            source =  db.query(Source).filter(Source.id == source_id)
+            source = db.query(Source).filter(Source.id == source_id).first()
             if not source:
                return
             
@@ -43,7 +42,7 @@ def _process_source_in_background(source_id: str, kb_id:str,  target: str) -> No
             chunks = split_documents(docs)
 
             for chunk in chunks:
-                chunks.metadata[source_id] = source_id 
+                chunk.metadata["source_id"] = source_id
 
             store_documents(chunks, knowledge_base_id=kb_id)
 
@@ -63,8 +62,8 @@ def _process_source_in_background(source_id: str, kb_id:str,  target: str) -> No
 
 # creating a new Knowledge Base and saving it in PostgreSQL.
 @router.post("" , response_model=KnowledgeBaseResponse ,  status_code =   201)
-def create_knowledge_base(pyload: KnowledgeBaseCreate  ,  db: Session = Depends(get_db)):
-    kb = KnowledgeBase(name= pyload.name , description=payload.description , owner_id="local")
+def create_knowledge_base(payload: KnowledgeBaseCreate, db: Session = Depends(get_db)):
+    kb = KnowledgeBase(name=payload.name, description=payload.description, owner_id="local")
     db.add(kb)
     db.commit()         
     db.refresh(kb)

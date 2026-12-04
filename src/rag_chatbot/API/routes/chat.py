@@ -28,9 +28,16 @@ def _get_or_create_session(db:Session, kb_id: str, session_id: str | None  , que
           raise HTTPException(status_code=404, detail="Knowledge base not found")
 
     if session_id:
-        session = db.query(ChatSession).filter(ChatSession.id == session_id).first()
+        session = (
+            db.query(ChatSession)
+            .filter(
+                ChatSession.id == session_id,
+                ChatSession.knowledge_base_id == kb_id,
+            )
+            .first()
+        )
         if not session:
-           raise HTTPException(status_code=404, detail="Chat session not found")
+            raise HTTPException(status_code=404, detail="Chat session not found")
         return session
 
     session = ChatSession(knowledge_base_id=kb_id, owner_id="local", title=question[:60])
@@ -102,6 +109,26 @@ def chat_stream(payload: ChatRequest, db: Session = Depends(get_db)):
         yield f"data: {json.dumps({'type': 'done'})}\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@router.get("/sessions/{kb_id}", response_model=list[ChatSessionResponse])
+def list_sessions(kb_id: str, db: Session = Depends(get_db)):
+    return (
+        db.query(ChatSession)
+        .filter(ChatSession.knowledge_base_id == kb_id)
+        .order_by(ChatSession.created_at.desc())
+        .all()
+    )
+
+
+@router.get("/sessions/{session_id}/messages", response_model=list[ChatMessageResponse])
+def list_messages(session_id: str, db: Session = Depends(get_db)):
+    return (
+        db.query(ChatMessage)
+        .filter(ChatMessage.session_id == session_id)
+        .order_by(ChatMessage.created_at)
+        .all()
+    )
 
      
     

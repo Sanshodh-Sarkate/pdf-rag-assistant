@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from rag_chatbot.API.Schemas.setup import SetupTestRequest, SetupTestResponse
-from rag_chatbot.API.routes import knowledge_base
+from rag_chatbot.API.routes import chat, knowledge_base
 from rag_chatbot.chains.llm import get_llm
 from rag_chatbot.database.models import init_db
 
@@ -33,6 +33,7 @@ app.add_middleware(
 
 # Register route modules
 app.include_router(knowledge_base.router)
+app.include_router(chat.router)
 
 
 @app.get("/health", tags=["System"])
