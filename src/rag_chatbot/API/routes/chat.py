@@ -1,0 +1,107 @@
+import json
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
+
+from rag_chatbot.API.Schemas.chat import (
+    ChatMessageResponse,
+    ChatRequest,
+    ChatResponse,
+    ChatSessionResponse,
+)
+from rag_chatbot.chains.rag_chain import create_rag_chain
+from rag_chatbot.database.models import (
+    ChatMessage,
+    ChatSession,
+    KnowledgeBase,
+    get_db,
+    get_session_factory,
+)
+
+router = APIRouter(prefix="/api/chat", tags=["Chat"])
+
+# for check the  chat session  
+def _get_or_create_session(db:Session, kb_id: str, session_id: str | None  , question : str)-> ChatSession:
+    kb =  db.query(KnowledgeBase).filter(KnowledgeBase.id == kb_id).first()
+    if not kb:
+          raise HTTPException(status_code=404, detail="Knowledge base not found")
+
+    if session_id:
+        session = db.query(ChatSession).filter(ChatSession.id == session_id).first()
+        if not session:
+           raise HTTPException(status_code=404, detail="Chat session not found")
+        return session
+
+    session = ChatSession(knowledge_base_id=kb_id, owner_id="local", title=question[:60])
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+    return session
+
+
+def _load_history(db: Session, session_id: str) -> list[tuple[str, str]]:
+    rows = (
+        db.query(ChatMessage)
+        .filter(ChatMessage.session_id == session_id)
+        .order_by(ChatMessage.created_at)
+        .all()
+    )
+    return [("human" if r.role == "user" else "ai", r.content) for r in rows] 
+
+
+@router.post("",response_model=ChatResponse)
+def chat(payload: ChatRequest , db: Session =  Depends(get_db)):
+    session = _get_or_create_session(db , payload.knowledge_base_id , payload.session_id , payload.question)
+    history = _load_history(db,session.id)
+
+    db.add(ChatMessage(session_id = session.id ,role = "user", content=payload.question))
+    db.commit()
+
+    chain = create_rag_chain(knowledge_base_id=session.knowledge_base_id , provider=payload.provider , model=payload.model , api_key=payload.api_key)
+    answer  = chain.invoke({"question": payload.question , "chat_history":history})
+
+    db.add(ChatMessage(session_id=session.id, role="assistant", content=answer))
+    db.commit()
+    return ChatResponse(session_id=session.id, answer=answer)
+
+
+@router.post("/stream")
+def chat_stream(payload: ChatRequest, db: Session = Depends(get_db)):
+    session = _get_or_create_session(
+        db, payload.knowledge_base_id, payload.session_id, payload.question
+    )
+    history = _load_history(db, session.id)
+
+    db.add(ChatMessage(session_id=session.id, role="user", content=payload.question))
+    db.commit()
+
+    chain = create_rag_chain(
+        knowledge_base_id=payload.knowledge_base_id,
+        provider=payload.provider,
+        model=payload.model,
+        api_key=payload.api_key,
+    )
+
+    def event_generator():
+        full_answer = []
+        yield f"data: {json.dumps({'type': 'session', 'session_id': session.id})}\n\n"
+        for token in chain.stream({"question": payload.question, "chat_history": history}):
+            full_answer.append(token)
+            yield f"data: {json.dumps({'type': 'token', 'content': token})}\n\n"
+
+        save_db = get_session_factory()()
+        try:
+            save_db.add(
+                ChatMessage(session_id=session.id, role="assistant", content="".join(full_answer))
+            )
+            save_db.commit()
+        finally:
+            save_db.close()
+
+        yield f"data: {json.dumps({'type': 'done'})}\n\n"
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+     
+    
