@@ -27,6 +27,9 @@ langchain-postgres
 docx2txt 
 beautifulsoup4
 
+langchain_openai
+langchain_google_genai
+
   
 
   
