@@ -116,6 +116,17 @@ class ApiKey(Base):
     knowledge_base: Mapped["KnowledgeBase"] = relationship(back_populates="api_keys")
 
 
+class User(Base):
+    """Registered user account for Server / Developer Mode."""
+
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_new_id)
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utc_now)
+
 _engine = None
 _SessionLocal = None
 

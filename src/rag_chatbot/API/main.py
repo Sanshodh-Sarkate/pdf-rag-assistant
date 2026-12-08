@@ -1,25 +1,13 @@
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from rag_chatbot.API.Schemas.setup import SetupTestRequest, SetupTestResponse
-from rag_chatbot.API.routes import chat, knowledge_base
+from rag_chatbot.API.routes import auth, chat, knowledge_base
 from rag_chatbot.chains.llm import get_llm
-from rag_chatbot.database.models import init_db
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    """Initialize PostgreSQL tables when the server starts."""
-    init_db()
-    yield
-
 
 app = FastAPI(
     title="Reusable RAG Chatbot API",
     version="0.1.0",
-    lifespan=lifespan,
 )
 
 # Allow React frontend / desktop window to call this backend
@@ -32,6 +20,7 @@ app.add_middleware(
 )
 
 # Register route modules
+app.include_router(auth.router)
 app.include_router(knowledge_base.router)
 app.include_router(chat.router)
 
