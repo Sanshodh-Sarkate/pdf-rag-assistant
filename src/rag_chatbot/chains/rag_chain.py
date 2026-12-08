@@ -32,10 +32,14 @@ Content:
     return "\n\n".join(formatted_documents)
 
 
-def create_rag_chain():
+def create_rag_chain(
+knowledge_base_id: str = "default",
+provider:str | None = None,
+model :  str | None = None ,
+api_key: str | None = None):
 
     prompt = get_prompt()
-    llm = get_llm()
+    llm = get_llm(provider  =  provider  , model=model  , api_key=api_key)
 
     # this chain for the modified the followup question bases on the previous  question 
     contextualize_chain = create_contextualize_chain()
@@ -56,7 +60,7 @@ def create_rag_chain():
         RunnableLambda(
             lambda inputs: {
                 **inputs,
-                "documents": retrieve_documents(inputs["question"])
+                "documents": retrieve_documents(inputs["question"] , knowledge_base_id=knowledge_base_id)
             }
         )
     )
