@@ -10,6 +10,8 @@ from rag_chatbot.API.Schemas.chat import (
     ChatResponse,
     ChatSessionResponse,
 )
+from rag_chatbot.API.middleware.auth_middleware import (get_current_user_id)
+
 from rag_chatbot.chains.rag_chain import create_rag_chain
 from rag_chatbot.database.models import (
     ChatMessage,
@@ -21,11 +23,17 @@ from rag_chatbot.database.models import (
 
 router = APIRouter(prefix="/api/chat", tags=["Chat"])
 
-# for check the  chat session  
-def _get_or_create_session(db:Session, kb_id: str, session_id: str | None  , question : str)-> ChatSession:
-    kb =  db.query(KnowledgeBase).filter(KnowledgeBase.id == kb_id).first()
+# for check the chat session
+def _get_or_create_session(
+    db: Session, kb_id: str, session_id: str | None, question: str, user_id: str
+) -> ChatSession:
+    kb = (
+        db.query(KnowledgeBase)
+        .filter(KnowledgeBase.id == kb_id, KnowledgeBase.owner_id == user_id)
+        .first()
+    )
     if not kb:
-          raise HTTPException(status_code=404, detail="Knowledge base not found")
+        raise HTTPException(status_code=404, detail="Knowledge base not found")
 
     if session_id:
         session = (
@@ -33,6 +41,7 @@ def _get_or_create_session(db:Session, kb_id: str, session_id: str | None  , que
             .filter(
                 ChatSession.id == session_id,
                 ChatSession.knowledge_base_id == kb_id,
+                ChatSession.owner_id == user_id,
             )
             .first()
         )
@@ -40,7 +49,7 @@ def _get_or_create_session(db:Session, kb_id: str, session_id: str | None  , que
             raise HTTPException(status_code=404, detail="Chat session not found")
         return session
 
-    session = ChatSession(knowledge_base_id=kb_id, owner_id="local", title=question[:60])
+    session = ChatSession(knowledge_base_id=kb_id, owner_id=user_id, title=question[:60])
     db.add(session)
     db.commit()
     db.refresh(session)
@@ -56,10 +65,12 @@ def _load_history(db: Session, session_id: str) -> list[tuple[str, str]]:
     )
     return [("human" if r.role == "user" else "ai", r.content) for r in rows] 
 
-
+# this is for the  create the normal chat
 @router.post("",response_model=ChatResponse)
-def chat(payload: ChatRequest , db: Session =  Depends(get_db)):
-    session = _get_or_create_session(db , payload.knowledge_base_id , payload.session_id , payload.question)
+def chat(payload: ChatRequest , db: Session =  Depends(get_db) , user_id: str = Depends(get_current_user_id)):
+    session = _get_or_create_session(
+        db, payload.knowledge_base_id, payload.session_id, payload.question, user_id
+    )
     history = _load_history(db,session.id)
 
     db.add(ChatMessage(session_id = session.id ,role = "user", content=payload.question))
@@ -72,11 +83,11 @@ def chat(payload: ChatRequest , db: Session =  Depends(get_db)):
     db.commit()
     return ChatResponse(session_id=session.id, answer=answer)
 
-
+## This  is helpful for the SSE base output
 @router.post("/stream")
-def chat_stream(payload: ChatRequest, db: Session = Depends(get_db)):
+def chat_stream(payload: ChatRequest, db: Session = Depends(get_db) , user_id: str = Depends(get_current_user_id)):
     session = _get_or_create_session(
-        db, payload.knowledge_base_id, payload.session_id, payload.question
+        db, payload.knowledge_base_id, payload.session_id, payload.question, user_id
     )
     history = _load_history(db, session.id)
 
@@ -110,19 +121,26 @@ def chat_stream(payload: ChatRequest, db: Session = Depends(get_db)):
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
-
+## Get all session 
 @router.get("/sessions/{kb_id}", response_model=list[ChatSessionResponse])
-def list_sessions(kb_id: str, db: Session = Depends(get_db)):
+def list_sessions(kb_id: str, db: Session = Depends(get_db), user_id: str = Depends(get_current_user_id)):
     return (
         db.query(ChatSession)
-        .filter(ChatSession.knowledge_base_id == kb_id)
+        .filter(ChatSession.knowledge_base_id == kb_id, ChatSession.owner_id == user_id)
         .order_by(ChatSession.created_at.desc())
         .all()
     )
 
 
 @router.get("/sessions/{session_id}/messages", response_model=list[ChatMessageResponse])
-def list_messages(session_id: str, db: Session = Depends(get_db)):
+def list_messages(session_id: str, db: Session = Depends(get_db), user_id: str = Depends(get_current_user_id)):
+    session = (
+        db.query(ChatSession)
+        .filter(ChatSession.id == session_id, ChatSession.owner_id == user_id)
+        .first()
+    )
+    if not session:
+        raise HTTPException(status_code=404, detail="Chat session not found")
     return (
         db.query(ChatMessage)
         .filter(ChatMessage.session_id == session_id)

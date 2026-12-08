@@ -15,7 +15,7 @@ from rag_chatbot.data_ingestion.source_loader import load_source
 from rag_chatbot.data_ingestion.text_splitter import split_documents
 from rag_chatbot.database.models import KnowledgeBase, Source, get_db, get_session_factory
 from rag_chatbot.database.vector_store import store_documents
-
+from rag_chatbot.API.middleware.auth_middleware import (get_current_user_id)
 router = APIRouter(prefix="/api/knowledge-bases", tags=["Knowledge Bases"])  
 
 
@@ -62,8 +62,8 @@ def _process_source_in_background(source_id: str, kb_id:str,  target: str) -> No
 
 # creating a new Knowledge Base and saving it in PostgreSQL.
 @router.post("" , response_model=KnowledgeBaseResponse ,  status_code =   201)
-def create_knowledge_base(payload: KnowledgeBaseCreate, db: Session = Depends(get_db)):
-    kb = KnowledgeBase(name=payload.name, description=payload.description, owner_id="local")
+def create_knowledge_base(payload: KnowledgeBaseCreate, db: Session = Depends(get_db) ,user_id: str = Depends(get_current_user_id)):
+    kb = KnowledgeBase(name=payload.name, description=payload.description, owner_id=user_id)
     db.add(kb)
     db.commit()         
     db.refresh(kb)
@@ -71,25 +71,32 @@ def create_knowledge_base(payload: KnowledgeBaseCreate, db: Session = Depends(ge
     
 ## Get all  kb 
 @router.get("",response_model = list[KnowledgeBaseResponse])
-def list_knowledge_bases(db:Session = Depends(get_db)):
-   return db.query(KnowledgeBase).order_by(KnowledgeBase.created_at.desc()).all()
+def list_knowledge_bases(db:Session = Depends(get_db) ,  user_id: str = Depends(get_current_user_id)):
+   return db.query(KnowledgeBase).filter(KnowledgeBase.owner_id == user_id).all()
+
+def _get_owned_kb(db: Session, kb_id: str, user_id: str) -> KnowledgeBase:
+    """Fetch a KnowledgeBase only if it belongs to the current user."""
+    kb = (
+        db.query(KnowledgeBase)
+        .filter(KnowledgeBase.id == kb_id, KnowledgeBase.owner_id == user_id)
+        .first()
+    )
+    if not kb:
+        raise HTTPException(status_code=404, detail="Knowledge base not found")
+    return kb
+
 
 # delete kb 
 @router.delete("/{kb_id}", status_code=204)
-def delete_knowledge_base(kb_id: str, db: Session = Depends(get_db)):
-    kb = db.query(KnowledgeBase).filter(KnowledgeBase.id == kb_id).first()
-    if not kb:
-        raise HTTPException(status_code=404, detail="Knowledge base not found")
+def delete_knowledge_base(kb_id: str, db: Session = Depends(get_db), user_id: str = Depends(get_current_user_id)):
+    kb = _get_owned_kb(db, kb_id, user_id)
     db.delete(kb)
     db.commit()
 
 
-
 @router.get("/{kb_id}/sources", response_model=list[SourceResponse])
-def list_sources(kb_id: str, db: Session = Depends(get_db)):
-    kb = db.query(KnowledgeBase).filter(KnowledgeBase.id == kb_id).first()
-    if not kb:
-        raise HTTPException(status_code=404, detail="Knowledge base not found")
+def list_sources(kb_id: str, db: Session = Depends(get_db), user_id: str = Depends(get_current_user_id)):
+    _get_owned_kb(db, kb_id, user_id)
     return (
         db.query(Source)
         .filter(Source.knowledge_base_id == kb_id)
@@ -104,10 +111,9 @@ def upload_file(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
+    user_id: str = Depends(get_current_user_id),
 ):
-    kb = db.query(KnowledgeBase).filter(KnowledgeBase.id == kb_id).first()
-    if not kb:
-        raise HTTPException(status_code=404, detail="Knowledge base not found")
+    _get_owned_kb(db, kb_id, user_id)
 
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED_EXTENSIONS:
@@ -143,10 +149,9 @@ def ingest_url(
     payload: UrlIngestRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
+    user_id: str = Depends(get_current_user_id),
 ):
-    kb = db.query(KnowledgeBase).filter(KnowledgeBase.id == kb_id).first()
-    if not kb:
-        raise HTTPException(status_code=404, detail="Knowledge base not found")
+    _get_owned_kb(db, kb_id, user_id)
 
     source = Source(
         knowledge_base_id=kb_id,
