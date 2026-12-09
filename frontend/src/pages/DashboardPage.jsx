@@ -7,6 +7,8 @@ import {
   listSources,
   uploadFile,
 } from "../api/client";
+import ChatWindow from "../components/chatWindow";
+import SettingsModal from "../components/SettingsModal";
 import Sidebar from "../components/Sidebar";
 import SourcePanel from "../components/SourcePanel";
 import { useAuth } from "../context/AuthContext";
@@ -17,6 +19,20 @@ export default function DashboardPage() {
   const [selectedKbId, setSelectedKbId] = useState(null);
   const [sources, setSources] = useState([]);
   const [error, setError] = useState("");
+  const [showSettings, setShowSettings] = useState(false);
+  const [llmConfig, setLlmConfig] = useState(() => {
+    const saved = localStorage.getItem("llm_config");
+    return saved ? JSON.parse(saved) : null;
+  });
+
+  function handleSaveLlmConfig(config) {
+    setLlmConfig(config);
+    if (config) {
+      localStorage.setItem("llm_config", JSON.stringify(config));
+    } else {
+      localStorage.removeItem("llm_config");
+    }
+  }
 
   useEffect(() => {
     listKnowledgeBases()
@@ -107,6 +123,9 @@ export default function DashboardPage() {
                 <h1>{selectedKb.name}</h1>
                 {selectedKb.description && <p>{selectedKb.description}</p>}
               </div>
+              <button type="button" className="btn-secondary" onClick={() => setShowSettings(true)}>
+                LLM Settings
+              </button>
             </header>
 
             <SourcePanel
@@ -115,12 +134,18 @@ export default function DashboardPage() {
               onIngestUrl={handleIngestUrl}
             />
 
-            <div className="chat-placeholder">
-              <p>Chat interface will be added here in the next branch (<code>feat/react-streaming-chat</code>).</p>
-            </div>
+            <ChatWindow kbId={selectedKb.id} llmConfig={llmConfig} />
           </div>
         )}
       </main>
+
+      {showSettings && (
+        <SettingsModal
+          llmConfig={llmConfig}
+          onSave={handleSaveLlmConfig}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
     </div>
   );
 }
