@@ -27,45 +27,87 @@ export default function LoginPage() {
     }
   }
 
+  function switchMode(registerMode) {
+    setIsRegister(registerMode);
+    setError("");
+  }
+
   return (
-    <div style={{ maxWidth: 400, margin: "80px auto", padding: 24, border: "1px solid #ddd", borderRadius: 8 }}>
-      <h2>{isRegister ? "Create Account" : "Sign In"}</h2>
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {isRegister && (
-          <input
-            type="text"
-            placeholder="Full Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-        )}
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        <input
-          type="password"
-          placeholder="Password (min 6 chars)"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          minLength={6}
-          required
-        />
-        {error && <p style={{ color: "red", margin: 0 }}>{error}</p>}
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Please wait..." : isRegister ? "Register" : "Login"}
-        </button>
-      </form>
-      <p style={{ marginTop: 16 }}>
-        {isRegister ? "Already have an account? " : "Don't have an account? "}
-        <button type="button" onClick={() => { setIsRegister(!isRegister); setError(""); }}>
-          {isRegister ? "Login" : "Register"}
-        </button>
-      </p>
+    <div className="auth-wrapper">
+      <div className="auth-card">
+        <div className="auth-brand">
+          <h1>Reusable RAG Chatbot</h1>
+          <p>Chat with your own documents and websites</p>
+        </div>
+
+        <div className="auth-tabs">
+          <button
+            type="button"
+            className={`auth-tab ${!isRegister ? "active" : ""}`}
+            onClick={() => switchMode(false)}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            className={`auth-tab ${isRegister ? "active" : ""}`}
+            onClick={() => switchMode(true)}
+          >
+            Create Account
+          </button>
+        </div>
+
+        <form className="auth-form" onSubmit={handleSubmit}>
+          {isRegister && (
+            <div className="form-group">
+              <label htmlFor="name">Full Name</label>
+              <input
+                id="name"
+                type="text"
+                placeholder="Enter your full name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </div>
+          )}
+
+          <div className="form-group">
+            <label htmlFor="email">Email Address</label>
+            <input
+              id="email"
+              type="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              placeholder="Minimum 6 characters"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              minLength={6}
+              required
+            />
+          </div>
+
+          {error && <p className="auth-error">{error}</p>}
+
+          <button type="submit" className="btn-primary" disabled={submitting}>
+            {submitting
+              ? "Please wait..."
+              : isRegister
+              ? "Create Account"
+              : "Sign In"}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

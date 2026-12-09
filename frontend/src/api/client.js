@@ -1,8 +1,11 @@
+ //  store the base  url  
 const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
+// This get token from the  localstorage 
 export function getToken() {
   return localStorage.getItem("access_token");
 }
+
 
 export function setToken(token) {
   if (token) {
@@ -12,6 +15,7 @@ export function setToken(token) {
   }
 }
 
+// This function is for the api call  
 export async function apiRequest(path, options = {}) {
   const token = getToken();
   const headers = { ...(options.headers || {}) };
