@@ -108,3 +108,79 @@ export function ingestUrl(kbId, url) {
     body: JSON.stringify({ url }),
   });
 }
+
+
+// check the LLM setup test
+export function testLlmSetup(provider, model, apiKey) {
+  return apiRequest("/api/setup/test", {
+    method: "POST",
+    body: JSON.stringify({
+      provider,
+      model: model || null,
+      api_key: apiKey || null,
+    }),
+  });
+}
+
+// Chat History management
+
+// retrieve all chatSessions based on the particular knowledge base id
+export function listChatSessions(kbId) {
+  return apiRequest(`/api/chat/sessions/${kbId}`);
+}
+
+// retrive the all chat messages from one pwerticular chat session
+export function listChatMessages(sessionId) {
+  return apiRequest(`/api/chat/sessions/${sessionId}/messages`);
+}
+
+// function to create the  new chagt seassion 
+
+export async function streamChat(payload, { onSession, onToken, onDone }) {
+  const token = getToken();
+  const response = await fetch(`${API_URL}/api/chat/stream`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Chat request failed (${response.status})`);
+  }
+ // read the data from the api 
+  const reader  =  response.body.getReader();
+  const decoder =  new TextDecoder()  // it help to decode the byts code that come from the getreader 
+  
+
+  // create the  buffer that hold the value 
+  let buffer = "";
+
+  while(true){
+    const  {value ,  done } =  await reader.read()
+    if(done) break ;
+    buffer += decoder.decode(value , {stream:true}  )
+
+    // This hold the  complate lins 
+    const lines  =  buffer.split("\n")
+
+    //here we remove the lsat  line  just beacuse  if  the line  is  incomplated then  so  
+    buffer = lines.pop() || ""
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data: ")) continue;
+
+
+      // now  convert the event into json object  
+     const event = JSON.parse(trimmed.slice(6));
+      if (event.type === "session" && onSession) onSession(event.session_id);
+      if (event.type === "token" && onToken) onToken(event.content);
+      if (event.type === "done" && onDone) onDone();
+
+
+    }
+  }
+}
