@@ -66,3 +66,45 @@ export function loginUser(email, password) {
 export function getMe() {
   return apiRequest("/api/auth/me");
 }
+
+
+// for the knowledge base  
+export function listKnowledgeBases() {
+  return apiRequest("/api/knowledge-bases");
+}
+
+// create the kb  
+export function createKnowledgeBase(name , description = ""){
+  return apiRequest("/api/knowledge-bases",{
+    method: "POST",
+      body: JSON.stringify({ name, description: description || null }),
+  })
+}
+
+
+export function deleteKnowledgeBase(kbId) {
+  return apiRequest(`/api/knowledge-bases/${kbId}`, {
+    method: "DELETE",
+  });
+}
+
+// --- Sources (Files & URLs) ---
+export function listSources(kbId) {
+  return apiRequest(`/api/knowledge-bases/${kbId}/sources`);
+}
+
+export function uploadFile(kbId, file) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiRequest(`/api/knowledge-bases/${kbId}/upload`, {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export function ingestUrl(kbId, url) {
+  return apiRequest(`/api/knowledge-bases/${kbId}/url`, {
+    method: "POST",
+    body: JSON.stringify({ url }),
+  });
+}
