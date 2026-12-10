@@ -1,5 +1,6 @@
-import shutil 
-from pathlib import Path  
+import shutil
+import threading
+from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
@@ -8,57 +9,86 @@ from rag_chatbot.API.Schemas.knowledge_base import (
     KnowledgeBaseCreate,
     KnowledgeBaseResponse,
     SourceResponse,
-    UrlIngestRequest    
+    UrlIngestRequest,
 )
-
 from rag_chatbot.data_ingestion.source_loader import load_source
 from rag_chatbot.data_ingestion.text_splitter import split_documents
 from rag_chatbot.database.models import KnowledgeBase, Source, get_db, get_session_factory
-from rag_chatbot.database.vector_store import store_documents
-from rag_chatbot.API.middleware.auth_middleware import (get_current_user_id)
-router = APIRouter(prefix="/api/knowledge-bases", tags=["Knowledge Bases"])  
+from rag_chatbot.database.vector_store import get_vector_store
+from rag_chatbot.API.middleware.auth_middleware import get_current_user_id
 
+router = APIRouter(prefix="/api/knowledge-bases", tags=["Knowledge Bases"])
 
 UPLOAD_DIR = Path("data/uploads")
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
+BATCH_SIZE = 20
+
+_cancel_events: dict[str, threading.Event] = {}
+_cancel_lock = threading.Lock()
 
 
-def _process_source_in_background(source_id: str, kb_id:str,  target: str) -> None:
-        """Load, split, embed, and store a file or URL in PGVector in the background."""
-      
-    #    First call: Returns the SessionFactory object. It is configured to create
-    #    database sessions using your database engine.
-    #    Second call: Executes that factory to create an actual database session (db),
-    #    which you use to perform queries and other database operations.
-       
-        db =  get_session_factory()()
+def _process_source_in_background(
+    source_id: str, kb_id: str, target: str, crawl: bool = False
+) -> None:
+    """Load, split, embed, and store a file or URL in PGVector in batches."""
+    db = get_session_factory()()
+    cancel_event = threading.Event()
+    with _cancel_lock:
+        _cancel_events[source_id] = cancel_event
 
-        try: 
-            source = db.query(Source).filter(Source.id == source_id).first()
-            if not source:
-               return
-            
-            docs  = load_source(target)
-            chunks = split_documents(docs)
+    saved_count = 0
+    try:
+        source = db.query(Source).filter(Source.id == source_id).first()
+        if not source:
+            return
 
-            for chunk in chunks:
-                chunk.metadata["source_id"] = source_id
+        docs = load_source(target, crawl=crawl, cancel_check=cancel_event.is_set)
+        if not docs and cancel_event.is_set():
+            source.status = "stopped"
+            source.chunk_count = 0
+            source.error_message = "Stopped by user before any chunks were saved."
+            db.commit()
+            return
 
-            store_documents(chunks, knowledge_base_id=kb_id)
+        chunks = split_documents(docs)
+        for chunk in chunks:
+            chunk.metadata["source_id"] = source_id
+            chunk.metadata["knowledge_base_id"] = kb_id
 
-            source.status = "ready"
-            source.chunk_count = len(chunks)
-            source.error_message = None 
+        vector_store = get_vector_store()
+
+        for i in range(0, len(chunks), BATCH_SIZE):
+            if cancel_event.is_set():
+                break
+
+            batch = chunks[i : i + BATCH_SIZE]
+            vector_store.add_documents(batch)
+            saved_count += len(batch)
+
+            source.chunk_count = saved_count
             db.commit()
 
-        except Exception as e :
-            source = db.query(Source).filter(Source.id == source_id).first()
-            if source:    
-              source.status = "failed"    
-              source.error_message = str(e)
-              db.commit()
-        finally:
-          db.close()
+        if cancel_event.is_set():
+            source.status = "stopped"
+            source.error_message = f"Stopped by user ({saved_count} chunks saved)."
+        else:
+            source.status = "ready"
+            source.error_message = None
+
+        source.chunk_count = saved_count
+        db.commit()
+
+    except Exception as e:
+        source = db.query(Source).filter(Source.id == source_id).first()
+        if source:
+            source.status = "failed"
+            source.chunk_count = saved_count
+            source.error_message = str(e)
+            db.commit()
+    finally:
+        with _cancel_lock:
+            _cancel_events.pop(source_id, None)
+        db.close()
 
 # creating a new Knowledge Base and saving it in PostgreSQL.
 @router.post("" , response_model=KnowledgeBaseResponse ,  status_code =   201)
@@ -164,8 +194,44 @@ def ingest_url(
     db.refresh(source)
 
     background_tasks.add_task(
-        _process_source_in_background, source.id, kb_id, payload.url.strip()
+        _process_source_in_background, source.id, kb_id, payload.url.strip(),payload.crawl
     )
-    return source    
+    return source
+
+
+@router.post("/{kb_id}/sources/{source_id}/stop", response_model=SourceResponse)
+def stop_source_processing(
+    kb_id: str,
+    source_id: str,
+    db: Session = Depends(get_db),
+    user_id: str = Depends(get_current_user_id),
+):
+    """Gracefully stop an active source ingestion without deleting saved chunks."""
+    _get_owned_kb(db, kb_id, user_id)
+
+    source = (
+        db.query(Source)
+        .filter(Source.id == source_id, Source.knowledge_base_id == kb_id)
+        .first()
+    )
+    if not source:
+        raise HTTPException(status_code=404, detail="Source not found")
+
+    if source.status not in ("processing", "stopping"):
+        return source
+
+    with _cancel_lock:
+        event = _cancel_events.get(source_id)
+
+    if event:
+        event.set()
+        source.status = "stopping"
+    else:
+        source.status = "stopped"
+        source.error_message = f"Stopped ({source.chunk_count} chunks saved)."
+
+    db.commit()
+    db.refresh(source)
+    return source
 
 
