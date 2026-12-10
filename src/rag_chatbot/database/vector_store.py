@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
 from langchain_postgres import PGVector
+from langchain_chroma import Chroma
 
 from rag_chatbot.data_ingestion.embeddings import get_embedding_model
 
@@ -8,23 +9,33 @@ load_dotenv()
 
 COLLECTION_NAME = "rag_documents"
 
+from langchain_chroma import Chroma
+from rag_chatbot.config import get_data_dir, is_local_mode
 
-def get_vector_store() -> PGVector:
-    """Connect to PostgreSQL + PGVector and return the vector store."""
+def get_vector_store():
+    """Connect to Chroma (local mode) or PostgreSQL + PGVector (server mode)."""
+    embedding_model = get_embedding_model()
+
+    if is_local_mode():
+        chroma_dir = get_data_dir() / "chroma"
+        chroma_dir.mkdir(parents=True, exist_ok=True)
+        return Chroma(
+            collection_name=COLLECTION_NAME,
+            embedding_function=embedding_model,
+            persist_directory=str(chroma_dir),
+        )
+
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
         raise ValueError("DATABASE_URL is missing from .env file")
 
     try:
-        embedding_model = get_embedding_model()
-
-        vector_store = PGVector(
+        return PGVector(
             embeddings=embedding_model,
             collection_name=COLLECTION_NAME,
             connection=database_url,
             use_jsonb=True,
         )
-        return vector_store
     except Exception as e:
         raise RuntimeError(f"Failed to initialize PGVector store: {e}") from e
 
