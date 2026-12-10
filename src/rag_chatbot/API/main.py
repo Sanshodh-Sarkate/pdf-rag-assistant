@@ -1,5 +1,8 @@
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+
+## THis help  to send the request to deffrent origin(frontend)
+from fastapi.middleware.cors import CORSMiddleware  
+
 
 from rag_chatbot.API.Schemas.setup import SetupTestRequest, SetupTestResponse
 from rag_chatbot.API.routes import auth, chat, knowledge_base
@@ -21,10 +24,14 @@ app.add_middleware(
 
 # Register route modules
 app.include_router(auth.router)
+
+## knowledge bases router
 app.include_router(knowledge_base.router)
+
+## Chat router
 app.include_router(chat.router)
 
-
+# test rapi
 @app.get("/health", tags=["System"])
 def health_check():
     return {"status": "ok"}
