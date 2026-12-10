@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-export default function SourcePanel({ sources, onUploadFile, onIngestUrl }) {
+export default function SourcePanel({ sources, onUploadFile, onIngestUrl, onStopSource }) {
   const fileInputRef = useRef(null);
   const [url, setUrl] = useState("");
   const [crawl, setCrawl] = useState(false);
@@ -95,18 +95,39 @@ export default function SourcePanel({ sources, onUploadFile, onIngestUrl }) {
                 </span>
               </div>
 
-              <div className="source-status-wrap">
+              <div className="source-status-wrap" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                 {src.status === "ready" && (
                   <span className="status-badge ready">
                     Ready ({src.chunk_count} chunks)
                   </span>
                 )}
                 {src.status === "processing" && (
-                  <span className="status-badge processing">Processing...</span>
+                  <>
+                    <span className="status-badge processing">
+                      Processing ({src.chunk_count} chunks)...
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-delete"
+                      onClick={() => onStopSource(src.id)}
+                    >
+                      Stop Processing
+                    </button>
+                  </>
+                )}
+                {src.status === "stopping" && (
+                  <span className="status-badge processing">
+                    Stopping ({src.chunk_count} chunks)...
+                  </span>
+                )}
+                {src.status === "stopped" && (
+                  <span className="status-badge ready" title={src.error_message || ""}>
+                    Stopped ({src.chunk_count} chunks)
+                  </span>
                 )}
                 {src.status === "failed" && (
                   <span className="status-badge failed" title={src.error_message || ""}>
-                    Failed
+                    Failed {src.chunk_count > 0 ? `(${src.chunk_count} chunks)` : ""}
                   </span>
                 )}
               </div>

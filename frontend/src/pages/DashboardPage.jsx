@@ -5,6 +5,7 @@ import {
   ingestUrl,
   listKnowledgeBases,
   listSources,
+  stopSourceProcessing,
   uploadFile,
 } from "../api/client";
 import ChatWindow from "../components/chatWindow";
@@ -65,9 +66,11 @@ export default function DashboardPage() {
       .catch((err) => setError(err.message));
   }, [selectedKbId]);
 
-  // Auto-poll every 3s while any source is still processing
+  // Auto-poll every 3s while any source is still processing or stopping
   useEffect(() => {
-    const hasProcessing = sources.some((s) => s.status === "processing");
+    const hasProcessing = sources.some((s) =>
+      ["processing", "stopping"].includes(s.status)
+    );
     if (!selectedKbId || !hasProcessing) return;
 
     const timer = setInterval(() => {
@@ -104,6 +107,11 @@ export default function DashboardPage() {
   async function handleIngestUrl(url, crawl) {
     const newSource = await ingestUrl(selectedKbId, url, crawl);
     setSources((prev) => [newSource, ...prev]);
+  }
+
+  async function handleStopSource(sourceId) {
+    const updated = await stopSourceProcessing(selectedKbId, sourceId);
+    setSources((prev) => prev.map((s) => (s.id === sourceId ? updated : s)));
   }
 
   const selectedKb = knowledgeBases.find((kb) => kb.id === selectedKbId);
@@ -154,6 +162,7 @@ export default function DashboardPage() {
               sources={sources}
               onUploadFile={handleUploadFile}
               onIngestUrl={handleIngestUrl}
+              onStopSource={handleStopSource}
             />
 
             <ChatWindow kbId={selectedKb.id} llmConfig={llmConfig} />
