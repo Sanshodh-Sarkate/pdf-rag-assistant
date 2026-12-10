@@ -184,3 +184,9 @@ export async function streamChat(payload, { onSession, onToken, onDone }) {
     }
   }
 }
+
+export function stopSourceProcessing(kbId, sourceId) {
+  return request(`/api/knowledge-bases/${kbId}/sources/${sourceId}/stop`, {
+    method: "POST",
+  });
+}
