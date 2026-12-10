@@ -1,4 +1,5 @@
 import shutil
+
 import threading
 from pathlib import Path
 
@@ -21,12 +22,15 @@ router = APIRouter(prefix="/api/knowledge-bases", tags=["Knowledge Bases"])
 
 UPLOAD_DIR = Path("data/uploads")
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
+
+## batch wise processing on chunks
 BATCH_SIZE = 20
 
+# this for the when cancle the  source loading process  event  
 _cancel_events: dict[str, threading.Event] = {}
 _cancel_lock = threading.Lock()
 
-
+## process on the uploaded source pdf 
 def _process_source_in_background(
     source_id: str, kb_id: str, target: str, crawl: bool = False
 ) -> None:
@@ -41,7 +45,8 @@ def _process_source_in_background(
         source = db.query(Source).filter(Source.id == source_id).first()
         if not source:
             return
-
+        
+        # load docs 
         docs = load_source(target, crawl=crawl, cancel_check=cancel_event.is_set)
         if not docs and cancel_event.is_set():
             source.status = "stopped"
@@ -50,13 +55,16 @@ def _process_source_in_background(
             db.commit()
             return
 
+        # split the chunks  
         chunks = split_documents(docs)
         for chunk in chunks:
             chunk.metadata["source_id"] = source_id
             chunk.metadata["knowledge_base_id"] = kb_id
 
+        # Store the vector in db 
         vector_store = get_vector_store()
 
+        # this coubt chunks and divided into batcjes  
         for i in range(0, len(chunks), BATCH_SIZE):
             if cancel_event.is_set():
                 break
@@ -123,7 +131,7 @@ def delete_knowledge_base(kb_id: str, db: Session = Depends(get_db), user_id: st
     db.delete(kb)
     db.commit()
 
-
+# get all source belong to the perticular kb id  
 @router.get("/{kb_id}/sources", response_model=list[SourceResponse])
 def list_sources(kb_id: str, db: Session = Depends(get_db), user_id: str = Depends(get_current_user_id)):
     _get_owned_kb(db, kb_id, user_id)
@@ -134,7 +142,7 @@ def list_sources(kb_id: str, db: Session = Depends(get_db), user_id: str = Depen
         .all()
     )
 
-
+# upload the  source 
 @router.post("/{kb_id}/upload", response_model=SourceResponse, status_code=202)
 def upload_file(
     kb_id: str,
@@ -165,14 +173,14 @@ def upload_file(
     )
     db.add(source)
     db.commit()
-    db.refresh(source)
+    db.refresh(source) 
 
     background_tasks.add_task(
         _process_source_in_background, source.id, kb_id, str(saved_path)
     )
     return source
 
-
+# upload the url link 
 @router.post("/{kb_id}/url", response_model=SourceResponse, status_code=202)
 def ingest_url(
     kb_id: str,
@@ -198,7 +206,7 @@ def ingest_url(
     )
     return source
 
-
+## cancle the  suorce process 
 @router.post("/{kb_id}/sources/{source_id}/stop", response_model=SourceResponse)
 def stop_source_processing(
     kb_id: str,
@@ -207,7 +215,7 @@ def stop_source_processing(
     user_id: str = Depends(get_current_user_id),
 ):
     """Gracefully stop an active source ingestion without deleting saved chunks."""
-    _get_owned_kb(db, kb_id, user_id)
+    _get_owned_kb(db, kb_id, user_id)   
 
     source = (
         db.query(Source)

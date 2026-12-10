@@ -8,7 +8,7 @@ load_dotenv()
 
 COLLECTION_NAME = "rag_documents"
 
-
+# convert into embedding and store into the DB 
 def get_vector_store() -> PGVector:
     """Connect to PostgreSQL + PGVector and return the vector store."""
     database_url = os.getenv("DATABASE_URL")
@@ -28,7 +28,7 @@ def get_vector_store() -> PGVector:
     except Exception as e:
         raise RuntimeError(f"Failed to initialize PGVector store: {e}") from e
 
-
+# Store into db  
 def store_documents(chunks, knowledge_base_id: str = "default"):
     """Tag chunks with knowledge_base_id and store them in PGVector."""
     if not chunks:
