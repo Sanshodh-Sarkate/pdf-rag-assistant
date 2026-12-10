@@ -102,10 +102,10 @@ export function uploadFile(kbId, file) {
   });
 }
 
-export function ingestUrl(kbId, url) {
+export function ingestUrl(kbId, url, crawl = false) {
   return apiRequest(`/api/knowledge-bases/${kbId}/url`, {
     method: "POST",
-    body: JSON.stringify({ url }),
+    body: JSON.stringify({ url  ,  crawl}),
   });
 }
 

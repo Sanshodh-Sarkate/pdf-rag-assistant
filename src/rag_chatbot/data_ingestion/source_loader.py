@@ -1,15 +1,27 @@
 from pypdf.errors import PyPdfError
 from pathlib import Path 
 from  urllib.parse import urlparse
+from bs4 import BeautifulSoup  ## its used to read and pars HTM Documents
 
 from langchain_community.document_loaders import (
     Docx2txtLoader,
     PyPDFLoader,
     TextLoader,
-    WebBaseLoader,
+    RedditPostsLoader,
+    WebBaseLoader, RecursiveUrlLoader,
 )
 
 from langchain_core.documents import Document
+
+## This function remove the unwanted tags from HTML 
+def _extract_clean_text(html: str) -> str:
+    # contain the html  parse 
+    soup = BeautifulSoup(html, "html.parser")
+    # select script ,  style and nonscript tahs and contain and remove it
+    for tag in soup(["script", "style", "noscript"]):
+        ## remove the selected tag
+        tag.decompose()  
+    return soup.get_text(separator="\n", strip=True)
 
 ## check the valid URL
 def is_url(value:str)->bool:
@@ -48,24 +60,54 @@ def load_text_file(file_path: Path) -> list[Document]:
         doc.metadata["source_type"] = file_path.suffix.lstrip(".").lower()
     return docs
 
-# URL site 
-def load_url(url: str) -> list[Document]:           
-    loader = WebBaseLoader(web_paths=(url.strip(),))
-    docs =  loader.load()
+# URL loader crawling based  
+def load_url(url: str ,  crawl: bool = False , max_depth = 2 , max_page = 20) -> list[Document]: 
+
+    clean_url  =  url.strip()  
+    if crawl:
+        loader = RecursiveUrlLoader(url=clean_url , max_depth=max_depth, extractor=_extract_clean_text,
+            prevent_outside=True,
+            timeout=10,)
+        # create a list of documents after filtering out empty content.
+        docs = [d for d in  loader.load() if d.page_content.strip()][:max_page]
+    else:  
+        loader  =  WebBaseLoader(web_path=(clean_url))
+        docs  =  [d  for d  in loader.load() if d.page_content.strip()]
+
+    # calculate the   the total charecters    
+    total_chars = sum(len(d.page_content.strip()) for d in docs)
+    # if 0 charecter  the  show error  
+    if total_chars == 0:
+      raise ValueError("No readable text found on this URL.")
+
+    #   if the leeser then  50 cherecter means  the  webpage contain the login page oor etc
+    if total_chars < 50:
+      raise ValueError("Very little readable text found on this URL.")
+
+ 
     for doc in docs:
-        doc.metadata["source"] = url.strip()
+        doc.metadata["source"] = clean_url
         doc.metadata["source_type"] = "url"
     return docs
 
+# def load_url(url: str) -> list[Document]:           
+#     loader = WebBaseLoader(web_paths=(url.strip(),))
+#     docs =  loader.load()
+#     for doc in docs:
+#         doc.metadata["source"] = url.strip()
+#         doc.metadata["source_type"] = "url"
+#     return docs
 
-def load_source(source: str) -> list[Document]:
+
+##identifies the input type and calls the appropriate loader function.
+def load_source(source: str ,  crawl: bool =  False) -> list[Document]:
     """Load a single PDF, DOCX, TXT/MD file, or website URL into Documents."""
     if not source or not source.strip():
         raise ValueError("Source path or URL cannot be empty.")
 
     if is_url(source):
-        print(f"Loading URL: {source}")
-        return load_url(source)
+        print(f"Loading URL (crawl={crawl}): {source}")
+        return load_url(source , crawl=crawl)
 
     file_path = Path(source)
     if not file_path.exists():

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { listChatMessages, listChatSessions, streamChat } from "../api/client";
 
 export default function ChatWindow({ kbId, llmConfig }) {
@@ -129,7 +131,11 @@ export default function ChatWindow({ kbId, llmConfig }) {
                 {msg.role === "user" ? "You" : "Assistant"}
               </div>
               <div className="bubble-text">
-                {msg.content || (streaming && idx === messages.length - 1 ? "Thinking..." : "")}
+                {msg.role === "assistant" && msg.content ? (
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
+                ) : (
+                  msg.content || (streaming && idx === messages.length - 1 ? "Thinking..." : "")
+                )}
               </div>
             </div>
           ))

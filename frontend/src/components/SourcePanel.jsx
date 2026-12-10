@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 export default function SourcePanel({ sources, onUploadFile, onIngestUrl }) {
   const fileInputRef = useRef(null);
   const [url, setUrl] = useState("");
+  const [crawl, setCrawl] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [addingUrl, setAddingUrl] = useState(false);
   const [error, setError] = useState("");
@@ -28,7 +29,7 @@ export default function SourcePanel({ sources, onUploadFile, onIngestUrl }) {
     setError("");
     setAddingUrl(true);
     try {
-      await onIngestUrl(url.trim());
+      await onIngestUrl(url.trim(), crawl);
       setUrl("");
     } catch (err) {
       setError(err.message);
@@ -63,6 +64,14 @@ export default function SourcePanel({ sources, onUploadFile, onIngestUrl }) {
             onChange={(e) => setUrl(e.target.value)}
             required
           />
+          <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "13px", whiteSpace: "nowrap" }}>
+            <input
+              type="checkbox"
+              checked={crawl}
+              onChange={(e) => setCrawl(e.target.checked)}
+            />
+            <span>Include linked pages</span>
+          </label>
           <button type="submit" className="btn-secondary" disabled={addingUrl}>
             {addingUrl ? "Adding..." : "Add URL"}
           </button>
