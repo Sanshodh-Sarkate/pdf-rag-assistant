@@ -8,6 +8,7 @@ import {
   uploadFile,
 } from "../api/client";
 import ChatWindow from "../components/chatWindow";
+import FloatingChatWidget from "../components/FloatingChatWidget";
 import SettingsModal from "../components/SettingsModal";
 import Sidebar from "../components/Sidebar";
 import SourcePanel from "../components/SourcePanel";
@@ -20,6 +21,17 @@ export default function DashboardPage() {
   const [sources, setSources] = useState([]);
   const [error, setError] = useState("");
   const [showSettings, setShowSettings] = useState(false);
+  const [floatingEnabled, setFloatingEnabled] = useState(() => {
+    return localStorage.getItem("floating_chat_enabled") === "true";
+  });
+
+  function handleToggleFloating() {
+    setFloatingEnabled((prev) => {
+      const next = !prev;
+      localStorage.setItem("floating_chat_enabled", String(next));
+      return next;
+    });
+  }
   const [llmConfig, setLlmConfig] = useState(() => {
     const saved = localStorage.getItem("llm_config");
     return saved ? JSON.parse(saved) : null;
@@ -123,9 +135,19 @@ export default function DashboardPage() {
                 <h1>{selectedKb.name}</h1>
                 {selectedKb.description && <p>{selectedKb.description}</p>}
               </div>
-              <button type="button" className="btn-secondary" onClick={() => setShowSettings(true)}>
-                LLM Settings
-              </button>
+              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <label className="floating-toggle">
+                  <input
+                    type="checkbox"
+                    checked={floatingEnabled}
+                    onChange={handleToggleFloating}
+                  />
+                  <span>Floating Chat</span>
+                </label>
+                <button type="button" className="btn-secondary" onClick={() => setShowSettings(true)}>
+                  LLM Settings
+                </button>
+              </div>
             </header>
 
             <SourcePanel
@@ -144,6 +166,14 @@ export default function DashboardPage() {
           llmConfig={llmConfig}
           onSave={handleSaveLlmConfig}
           onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {floatingEnabled && (
+        <FloatingChatWidget
+          knowledgeBases={knowledgeBases}
+          defaultKbId={selectedKbId}
+          llmConfig={llmConfig}
         />
       )}
     </div>
