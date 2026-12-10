@@ -497,13 +497,13 @@ body {
   border-radius: 12px;
   font-size: 14px;
   line-height: 1.5;
-  white-space: pre-wrap;
 }
 
 .chat-bubble.user {
   align-self: flex-end;
   background: #2563eb;
   color: #ffffff;
+  white-space: pre-wrap;
 }
 
 .chat-bubble.assistant {
@@ -517,6 +517,69 @@ body {
   font-weight: 700;
   opacity: 0.75;
   margin-bottom: 4px;
+}
+
+.chat-bubble.assistant .bubble-text {
+  white-space: normal;
+  word-break: break-word;
+}
+
+.chat-bubble.assistant .bubble-text p {
+  margin: 0 0 8px;
+}
+
+.chat-bubble.assistant .bubble-text p:last-child {
+  margin-bottom: 0;
+}
+
+.chat-bubble.assistant .bubble-text h1,
+.chat-bubble.assistant .bubble-text h2,
+.chat-bubble.assistant .bubble-text h3,
+.chat-bubble.assistant .bubble-text h4 {
+  margin: 10px 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.chat-bubble.assistant .bubble-text ul,
+.chat-bubble.assistant .bubble-text ol {
+  margin: 6px 0 8px;
+  padding-left: 20px;
+}
+
+.chat-bubble.assistant .bubble-text li {
+  margin-bottom: 4px;
+}
+
+.chat-bubble.assistant .bubble-text pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  background: #0f172a;
+  color: #f8fafc;
+  border-radius: 8px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.chat-bubble.assistant .bubble-text code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  background: #e2e8f0;
+  color: #0f172a;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.chat-bubble.assistant .bubble-text pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.chat-bubble.assistant .bubble-text a {
+  color: #2563eb;
+  text-decoration: underline;
 }
 
 .chat-input-form {

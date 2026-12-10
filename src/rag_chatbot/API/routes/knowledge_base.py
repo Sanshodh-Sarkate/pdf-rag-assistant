@@ -23,7 +23,7 @@ UPLOAD_DIR = Path("data/uploads")
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 
 
-def _process_source_in_background(source_id: str, kb_id:str,  target: str) -> None:
+def _process_source_in_background(source_id: str, kb_id:str,  target: str ,  crawl: bool =  False) -> None:
         """Load, split, embed, and store a file or URL in PGVector in the background."""
       
     #    First call: Returns the SessionFactory object. It is configured to create
@@ -38,7 +38,7 @@ def _process_source_in_background(source_id: str, kb_id:str,  target: str) -> No
             if not source:
                return
             
-            docs  = load_source(target)
+            docs  = load_source(target ,  crawl=crawl)
             chunks = split_documents(docs)
 
             for chunk in chunks:
@@ -164,7 +164,7 @@ def ingest_url(
     db.refresh(source)
 
     background_tasks.add_task(
-        _process_source_in_background, source.id, kb_id, payload.url.strip()
+        _process_source_in_background, source.id, kb_id, payload.url.strip(),payload.crawl
     )
     return source    
 

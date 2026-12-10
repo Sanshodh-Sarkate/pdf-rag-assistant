@@ -19,6 +19,7 @@ class KnowledgeBaseResponse(BaseModel):
 
 class UrlIngestRequest(BaseModel):
     url: str = Field(..., examples=["https://example.com"])
+    crawl: bool = False
 
 
 class SourceResponse(BaseModel):
