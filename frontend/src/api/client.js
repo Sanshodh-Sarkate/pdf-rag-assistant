@@ -190,3 +190,14 @@ export function stopSourceProcessing(kbId, sourceId) {
     method: "POST",
   });
 }
+
+export function getSetupStatus() {
+  return request("/api/setup/status");
+}
+
+export function saveLocalSetup({ provider, model, api_key }) {
+  return request("/api/setup/save", {
+    method: "POST",
+    body: JSON.stringify({ provider, model: model || null, api_key }),
+  });
+}
