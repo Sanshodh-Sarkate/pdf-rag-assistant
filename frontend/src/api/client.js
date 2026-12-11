@@ -186,7 +186,18 @@ export async function streamChat(payload, { onSession, onToken, onDone }) {
 }
 
 export function stopSourceProcessing(kbId, sourceId) {
-  return request(`/api/knowledge-bases/${kbId}/sources/${sourceId}/stop`, {
+  return apiRequest(`/api/knowledge-bases/${kbId}/sources/${sourceId}/stop`, {
     method: "POST",
+  });
+}
+
+export function getSetupStatus() {
+  return apiRequest("/api/setup/status");
+}
+
+export function saveLocalSetup({ provider, model, api_key }) {
+  return apiRequest("/api/setup/save", {
+    method: "POST",
+    body: JSON.stringify({ provider, model: model || null, api_key }),
   });
 }
