@@ -15,3 +15,8 @@ wheels/
 Reusable_RAG_Chatbot_Implementation_Plan.pdf
 Storage_System_Architecture.pdf
 Implementation_plan_with_Download_Handling.docx
+
+desktop/backend/
+desktop/node_modules/
+desktop/dist/
+*.spec
