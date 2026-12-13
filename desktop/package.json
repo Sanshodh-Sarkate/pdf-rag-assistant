@@ -1,0 +1,49 @@
+{
+  "name": "reusable-rag-chatbot-desktop",
+  "version": "0.1.0",
+  "description": "Standalone Windows desktop app for Reusable RAG Chatbot",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.reusable.ragchatbot",
+    "productName": "PDF RAG Chatbot",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js"
+    ],
+    "extraResources": [
+      {
+        "from": "backend/rag-backend",
+        "to": "backend/rag-backend"
+      },
+      {
+        "from": "../frontend/dist",
+        "to": "frontend"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "Reusable-RAG-Chatbot-Setup.exe"
+    }
+  }
+}

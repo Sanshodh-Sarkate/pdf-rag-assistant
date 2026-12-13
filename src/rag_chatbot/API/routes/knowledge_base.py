@@ -16,10 +16,18 @@ from rag_chatbot.data_ingestion.text_splitter import split_documents
 from rag_chatbot.database.models import KnowledgeBase, Source, get_db, get_session_factory
 from rag_chatbot.database.vector_store import get_vector_store
 from rag_chatbot.API.middleware.auth_middleware import get_current_user_id
+from rag_chatbot.config import get_data_dir, is_local_mode
+
 
 router = APIRouter(prefix="/api/knowledge-bases", tags=["Knowledge Bases"])
 
-UPLOAD_DIR = Path("data/uploads")
+
+def _get_upload_dir() -> Path:
+    """Return local user-data uploads dir in local mode, or ./data/uploads in server mode."""
+    base = get_data_dir() / "uploads" if is_local_mode() else Path("data/uploads")
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+# UPLOAD_DIR = Path("data/uploads")
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 BATCH_SIZE = 20
 
@@ -149,7 +157,8 @@ def upload_file(
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}")
 
-    kb_dir = UPLOAD_DIR / kb_id
+    # kb_dir = UPLOAD_DIR / kb_id
+    kb_dir = _get_upload_dir() / kb_id
     kb_dir.mkdir(parents=True, exist_ok=True)
     saved_path = kb_dir / file.filename
 
