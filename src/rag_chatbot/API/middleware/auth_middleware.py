@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session ## help to communicate with db
 
 from rag_chatbot.API.services.auth_service import decode_access_token
 from rag_chatbot.database.models import User, get_db
+from rag_chatbot.config import is_local_mode
+
 
 load_dotenv()
 
@@ -16,9 +18,9 @@ def get_current_user_id(
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
     db: Session = Depends(get_db),
 ) -> str:
-    """Return current user's ID (or 'local' when AUTH_ENABLED=false)."""
+    """Return current user's ID (or 'local' when in local mode or AUTH_ENABLED=false)."""
     auth_enabled = os.getenv("AUTH_ENABLED", "true").lower() == "true"
-    if not auth_enabled:
+    if is_local_mode() or not auth_enabled:
         return "local"
 
     if not credentials or not credentials.credentials:
@@ -50,3 +52,9 @@ def get_current_user_id(
         )
 
     return user.id
+
+
+# def get_current_user_id():
+#     auth_enabled = os.getenv("AUTH_ENABLED", "true").lower() == "true"
+#     if is_local_mode() or not auth_enabled:
+#       return "local"

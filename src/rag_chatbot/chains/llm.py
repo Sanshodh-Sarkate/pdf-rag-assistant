@@ -1,6 +1,8 @@
 import os
 from dotenv import load_dotenv
 
+from rag_chatbot.config import is_local_mode, load_local_config
+
 load_dotenv()
 # This is the default model  
 DEFAULT_MODELS = {
@@ -19,14 +21,23 @@ def get_llm(
     streaming: bool = True,
 ):
     """Return a configured LLM instance based on provider, model, and API key."""
-    selected_provider = (provider or os.getenv("LLM_PROVIDER", "groq")).lower()
-    selected_model = model or os.getenv("LLM_MODEL") or DEFAULT_MODELS.get(selected_provider)
+    local_cfg = load_local_config() if is_local_mode() else {}
+    selected_provider = (
+        provider or local_cfg.get("provider") or os.getenv("LLM_PROVIDER", "groq")
+    ).lower()
+    selected_model = (
+        model
+        or local_cfg.get("model")
+        or os.getenv("LLM_MODEL")
+        or DEFAULT_MODELS.get(selected_provider)
+    )
+    resolved_api_key = api_key or local_cfg.get("api_key")
 
    ## if select the  GROQ
     if selected_provider == "groq":
         from langchain_groq import ChatGroq
 
-        key = api_key or os.getenv("GROQ_API_KEY")
+        key = resolved_api_key or os.getenv("GROQ_API_KEY")
         if not key:
             raise ValueError("GROQ_API_KEY is missing")
         return ChatGroq(
@@ -39,7 +50,7 @@ def get_llm(
     if selected_provider == "openai":
         from langchain_openai import ChatOpenAI
 
-        key = api_key or os.getenv("OPENAI_API_KEY")
+        key = resolved_api_key or os.getenv("OPENAI_API_KEY")
         if not key:
             raise ValueError("OPENAI_API_KEY is missing")
         return ChatOpenAI(
@@ -52,7 +63,7 @@ def get_llm(
     if selected_provider == "gemini":
         from langchain_google_genai import ChatGoogleGenerativeAI
 
-        key = api_key or os.getenv("GEMINI_API_KEY")
+        key = resolved_api_key or os.getenv("GEMINI_API_KEY")
         if not key:
             raise ValueError("GEMINI_API_KEY is missing")
         return ChatGoogleGenerativeAI(
@@ -64,7 +75,7 @@ def get_llm(
     if selected_provider == "huggingface":
         from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
 
-        key = api_key or os.getenv("HUGGINGFACEHUB_API_TOKEN")
+        key = resolved_api_key or os.getenv("HUGGINGFACEHUB_API_TOKEN")
         if not key:
             raise ValueError("HUGGINGFACEHUB_API_TOKEN is missing")
         endpoint = HuggingFaceEndpoint(

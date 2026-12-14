@@ -49,6 +49,7 @@ export async function apiRequest(path, options = {}) {
   return response.json();
 }
 
+// ## register user  
 export function registerUser(name, email, password) {
   return apiRequest("/api/auth/register", {
     method: "POST",
@@ -56,6 +57,7 @@ export function registerUser(name, email, password) {
   });
 }
 
+// Login user  
 export function loginUser(email, password) {
   return apiRequest("/api/auth/login", {
     method: "POST",
@@ -63,6 +65,7 @@ export function loginUser(email, password) {
   });
 }
 
+// get profile 
 export function getMe() {
   return apiRequest("/api/auth/me");
 }
@@ -102,10 +105,23 @@ export function uploadFile(kbId, file) {
   });
 }
 
-export function ingestUrl(kbId, url, crawl = false) {
+export function ingestUrl(kbId, url, crawl = false, useBrowser = false) {
   return apiRequest(`/api/knowledge-bases/${kbId}/url`, {
     method: "POST",
-    body: JSON.stringify({ url  ,  crawl}),
+    body: JSON.stringify({ url, crawl, use_browser: useBrowser }),
+  });
+}
+
+// Check if a saved browser login session exists for this URL's domain
+export function checkWebSession(url) {
+  return apiRequest(`/api/knowledge-bases/web-session?url=${encodeURIComponent(url)}`);
+}
+
+// Open a browser window on the backend for manual login and save the session
+export function loginToWebsite(url) {
+  return apiRequest("/api/knowledge-bases/web-login", {
+    method: "POST",
+    body: JSON.stringify({ url }),
   });
 }
 
@@ -186,7 +202,18 @@ export async function streamChat(payload, { onSession, onToken, onDone }) {
 }
 
 export function stopSourceProcessing(kbId, sourceId) {
-  return request(`/api/knowledge-bases/${kbId}/sources/${sourceId}/stop`, {
+  return apiRequest(`/api/knowledge-bases/${kbId}/sources/${sourceId}/stop`, {
     method: "POST",
+  });
+}
+
+export function getSetupStatus() {
+  return apiRequest("/api/setup/status");
+}
+
+export function saveLocalSetup({ provider, model, api_key }) {
+  return apiRequest("/api/setup/save", {
+    method: "POST",
+    body: JSON.stringify({ provider, model: model || null, api_key }),
   });
 }
