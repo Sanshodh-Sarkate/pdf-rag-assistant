@@ -1,10 +1,10 @@
 
 const {
   app,
-  BrowserWindow,
-  Tray,
-  Menu,
-  globalShortcut,
+  BrowserWindow,  //desktop window create
+  Tray,           //create icon
+  Menu,            // create menu
+  globalShortcut,  // create the  shortcut  
   nativeImage,
   dialog,
 } = require("electron");
@@ -257,7 +257,7 @@ function createTray() {
 
 // Application startup
 app.whenReady().then(async () => {
-  const ready = await startBackend();
+  const ready = await startBackend();  // start the  backend 
 
   if (!ready) {
     dialog.showErrorBox(

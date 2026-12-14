@@ -10,8 +10,14 @@ from rag_chatbot.API.Schemas.knowledge_base import (
     KnowledgeBaseResponse,
     SourceResponse,
     UrlIngestRequest,
+    WebLoginRequest,
+    WebSessionResponse,
 )
-from rag_chatbot.data_ingestion.source_loader import load_source
+from rag_chatbot.data_ingestion.browser_loader import (
+    has_saved_session,
+    login_and_save_session,
+)
+from rag_chatbot.data_ingestion.source_loader import is_url, load_source
 from rag_chatbot.data_ingestion.text_splitter import split_documents
 from rag_chatbot.database.models import KnowledgeBase, Source, get_db, get_session_factory
 from rag_chatbot.database.vector_store import get_vector_store
@@ -36,9 +42,13 @@ _cancel_lock = threading.Lock()
 
 
 def _process_source_in_background(
-    source_id: str, kb_id: str, target: str, crawl: bool = False
+    source_id: str,
+    kb_id: str,
+    target: str,
+    crawl: bool = False,
+    use_browser: bool = False,
 ) -> None:
-    """Load, split, embed, and store a file or URL in PGVector in batches."""
+    """Load, split, embed, and store a file or URL in PGVector/Chroma in batches."""
     db = get_session_factory()()
     cancel_event = threading.Event()
     with _cancel_lock:
@@ -50,7 +60,13 @@ def _process_source_in_background(
         if not source:
             return
 
-        docs = load_source(target, crawl=crawl, cancel_check=cancel_event.is_set)
+        # Pass use_browser so protected/JS pages use the saved Playwright session
+        docs = load_source(
+            target,
+            crawl=crawl,
+            cancel_check=cancel_event.is_set,
+            use_browser=use_browser,
+        )
         if not docs and cancel_event.is_set():
             source.status = "stopped"
             source.chunk_count = 0
@@ -97,6 +113,33 @@ def _process_source_in_background(
         with _cancel_lock:
             _cancel_events.pop(source_id, None)
         db.close()
+
+## check for the URL or SEssion already  present  
+@router.get("/web-session", response_model=WebSessionResponse)
+def check_web_session(
+    url: str,
+    user_id: str = Depends(get_current_user_id),
+):
+    """Check if a saved browser login session already exists for this URL's domain."""
+    if not is_url(url):
+        raise HTTPException(status_code=400, detail="Invalid URL.")
+    return WebSessionResponse(url=url.strip(), has_session=has_saved_session(url))
+
+
+@router.post("/web-login", response_model=WebSessionResponse)
+def web_login(
+    payload: WebLoginRequest,
+    user_id: str = Depends(get_current_user_id),
+):
+    """Open a browser window so the user can log in manually and save their session."""
+    if not is_url(payload.url):
+        raise HTTPException(status_code=400, detail="Invalid URL.")
+    try:
+        login_and_save_session(payload.url)
+        return WebSessionResponse(url=payload.url.strip(), has_session=True)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
 
 # creating a new Knowledge Base and saving it in PostgreSQL.
 @router.post("" , response_model=KnowledgeBaseResponse ,  status_code =   201)
@@ -203,7 +246,12 @@ def ingest_url(
     db.refresh(source)
 
     background_tasks.add_task(
-        _process_source_in_background, source.id, kb_id, payload.url.strip(),payload.crawl
+        _process_source_in_background,
+        source.id,
+        kb_id,
+        payload.url.strip(),
+        payload.crawl,
+        payload.use_browser,
     )
     return source
 

@@ -14,6 +14,8 @@ from langchain_community.document_loaders import (
 
 from langchain_core.documents import Document
 
+from rag_chatbot.data_ingestion.browser_loader import load_url_with_browser
+
 ## This function remove the unwanted tags from HTML 
 def _extract_clean_text(html: str) -> str:
     # contain the html  parse 
@@ -68,8 +70,18 @@ def load_url(
     max_depth: int = 2,
     max_page: int = 20,
     cancel_check: Callable[[], bool] | None = None,
+    use_browser: bool = False,
 ) -> list[Document]:
     clean_url = url.strip()
+    if use_browser:
+        return load_url_with_browser(
+            clean_url,
+            crawl=crawl,
+            max_depth=max_depth,
+            max_page=max_page,
+            cancel_check=cancel_check,
+        )
+
     if crawl:
         loader = RecursiveUrlLoader(
             url=clean_url,
@@ -119,14 +131,20 @@ def load_source(
     source: str,
     crawl: bool = False,
     cancel_check: Callable[[], bool] | None = None,
+    use_browser: bool = False,
 ) -> list[Document]:
     """Load a single PDF, DOCX, TXT/MD file, or website URL into Documents."""
     if not source or not source.strip():
         raise ValueError("Source path or URL cannot be empty.")
 
     if is_url(source):
-        print(f"Loading URL (crawl={crawl}): {source}")
-        return load_url(source, crawl=crawl, cancel_check=cancel_check)
+        print(f"Loading URL (crawl={crawl}, browser={use_browser}): {source}")
+        return load_url(
+            source,
+            crawl=crawl,
+            cancel_check=cancel_check,
+            use_browser=use_browser,
+        )
 
     file_path = Path(source)
     if not file_path.exists():
