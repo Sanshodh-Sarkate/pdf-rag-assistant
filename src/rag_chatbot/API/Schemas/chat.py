@@ -1,7 +1,7 @@
 from datetime import datetime
 from pydantic import BaseModel, Field
 
-
+## THis define the like when user ask the question to the chatbot then , frond send the request to the backend in this form
 class ChatRequest(BaseModel):
     knowledge_base_id: str
     question: str = Field(..., min_length=1)
