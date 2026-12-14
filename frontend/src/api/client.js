@@ -210,10 +210,30 @@ export function stopSourceProcessing(kbId, sourceId) {
 export function getSetupStatus() {
   return apiRequest("/api/setup/status");
 }
-
+// Save the llm local setup  
 export function saveLocalSetup({ provider, model, api_key }) {
   return apiRequest("/api/setup/save", {
     method: "POST",
     body: JSON.stringify({ provider, model: model || null, api_key }),
+  });
+}
+
+// list all api keys 
+export function listApiKeys(kbId) {
+  return apiRequest(`/api/keys?kb_id=${encodeURIComponent(kbId)}`);
+}
+
+// create the Apikeys  
+export function createApiKey(kbId, label) {
+  return apiRequest("/api/keys", {
+    method: "POST",
+    body: JSON.stringify({ knowledge_base_id: kbId, label }),
+  });
+}
+
+// delete API keys  raw_keys
+export function deleteApiKey(keyId) {
+  return apiRequest(`/api/keys/${keyId}`, {
+    method: "DELETE",
   });
 }
