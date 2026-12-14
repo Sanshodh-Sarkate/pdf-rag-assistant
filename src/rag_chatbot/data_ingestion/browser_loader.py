@@ -22,32 +22,35 @@ SKIP_NAV_WORDS = (
     "delete", "remove", "reset", "deactivate",
 )
 
-
+## This  store the login session  
 def _get_sessions_dir() -> Path:
     """Return where per-domain browser auth sessions (storage_state) are stored."""
     base = get_data_dir() / "web_sessions" if is_local_mode() else Path("data/web_sessions")
     base.mkdir(parents=True, exist_ok=True)
     return base
 
-
+## This create the  file name based  on the pasted url  
 def _domain_key(url: str) -> str:
     """Normalize a URL's netloc into a safe Windows filename."""
-    netloc = urlparse(url.strip()).netloc.lower()
+    ## extract the netloc from the url 
+    netloc = urlparse(url.strip()).netloc.lower()  
     if not netloc:
         raise ValueError(f"Invalid URL: {url}")
     return re.sub(r"[^a-z0-9._-]", "_", netloc)
 
-
+## This create the  complate session path  and storage path
 def get_session_path(url: str) -> Path:
     """Return the storage_state.json path for a URL's domain."""
     return _get_sessions_dir() / f"{_domain_key(url)}.json"
 
 
+# this check session path is  alredy exist or not  
 def has_saved_session(url: str) -> bool:
     """Return True if an auth session file exists for this URL's domain."""
     return get_session_path(url).exists()
 
 
+# extract the html content from teh web url 
 def _extract_clean_text(html: str) -> str:
     """Strip scripts/styles and return clean visible text from rendered HTML."""
     soup = BeautifulSoup(html, "html.parser")
@@ -79,7 +82,7 @@ def _extract_same_origin_links(html: str, base_url: str, allowed_netloc: str) ->
 
     return links
 
-
+# This open the external browser  chrom  , edge and  chromium
 def _launch_browser(playwright, headless: bool):
     """Launch Edge (built into Windows 10/11), Chrome, or Playwright Chromium."""
     for channel in ("msedge", "chrome", None):
@@ -93,21 +96,22 @@ def _launch_browser(playwright, headless: bool):
         "No supported browser found. Install Microsoft Edge/Chrome or run: playwright install chromium"
     )
 
-
+## This save and open the browser for the  login  and open only for the  5 min
 def login_and_save_session(url: str, timeout_seconds: int = 300) -> Path:
     """Open a visible browser so the user can log in, then save cookies/localStorage."""
     clean_url = url.strip()
-    session_path = get_session_path(clean_url)
+    session_path = get_session_path(clean_url) ## genarate the  file path based on the domain  
     storage_arg = str(session_path) if session_path.exists() else None
-
+    
+    # this create the  playwrite instance   
     with sync_playwright() as p:
-        browser = _launch_browser(p, headless=False)
+        browser = _launch_browser(p, headless=False)## launch browser
         context = browser.new_context(
-            storage_state=storage_arg,
+            storage_state=storage_arg, 
             viewport={"width": 1280, "height": 800},
         )
         page = context.new_page()
-        page.goto(clean_url, wait_until="domcontentloaded", timeout=30000)
+        page.goto(clean_url, wait_until="domcontentloaded", timeout=30000) ## go to url page and hold  30 sec
 
         # Periodically snapshot storage_state while the window is open so closing with 'X' preserves login
         deadline = time.time() + timeout_seconds

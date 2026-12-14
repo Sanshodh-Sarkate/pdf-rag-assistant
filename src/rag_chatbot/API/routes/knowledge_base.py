@@ -114,6 +114,7 @@ def _process_source_in_background(
             _cancel_events.pop(source_id, None)
         db.close()
 
+## check for the URL or SEssion already  present  
 @router.get("/web-session", response_model=WebSessionResponse)
 def check_web_session(
     url: str,
