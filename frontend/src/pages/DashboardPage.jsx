@@ -26,6 +26,8 @@ export default function DashboardPage() {
     return localStorage.getItem("floating_chat_enabled") === "true";
   });
 
+
+
   function handleToggleFloating() {
     setFloatingEnabled((prev) => {
       const next = !prev;
@@ -37,6 +39,8 @@ export default function DashboardPage() {
     const saved = localStorage.getItem("llm_config");
     return saved ? JSON.parse(saved) : null;
   });
+
+
 
   function handleSaveLlmConfig(config) {
     setLlmConfig(config);
@@ -87,6 +91,7 @@ export default function DashboardPage() {
     setSelectedKbId(newKb.id);
   }
 
+  // handle the delete knowldge base flow  
   async function handleDeleteKb(kbId) {
     setError("");
     await deleteKnowledgeBase(kbId);
@@ -99,16 +104,21 @@ export default function DashboardPage() {
     });
   }
 
+
+  //  handle the upload file  api  
   async function handleUploadFile(file) {
     const newSource = await uploadFile(selectedKbId, file);
     setSources((prev) => [newSource, ...prev]);
   }
 
+
+  // handle the  url fetching api  
   async function handleIngestUrl(url, crawl, useBrowser) {
     const newSource = await ingestUrl(selectedKbId, url, crawl, useBrowser);
     setSources((prev) => [newSource, ...prev]);
   }
 
+  // stop source  
   async function handleStopSource(sourceId) {
     const updated = await stopSourceProcessing(selectedKbId, sourceId);
     setSources((prev) => prev.map((s) => (s.id === sourceId ? updated : s)));

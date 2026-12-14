@@ -49,6 +49,7 @@ export async function apiRequest(path, options = {}) {
   return response.json();
 }
 
+// ## register user  
 export function registerUser(name, email, password) {
   return apiRequest("/api/auth/register", {
     method: "POST",
@@ -56,6 +57,7 @@ export function registerUser(name, email, password) {
   });
 }
 
+// Login user  
 export function loginUser(email, password) {
   return apiRequest("/api/auth/login", {
     method: "POST",
@@ -63,6 +65,7 @@ export function loginUser(email, password) {
   });
 }
 
+// get profile 
 export function getMe() {
   return apiRequest("/api/auth/me");
 }
