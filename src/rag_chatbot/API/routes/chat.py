@@ -79,7 +79,7 @@ def _assert_kb_access(auth: dict, knowledge_base_id: str) -> str:
 
 # this is for the  create the normal chat
 @router.post("",response_model=ChatResponse)
-def chat(payload: ChatRequest , db: Session =  Depends(get_db) , user_id: str = Depends(get_current_user_id) ,  auth : dict  = Depends(resolve_chat_auth)):
+def chat(payload: ChatRequest, db: Session = Depends(get_db), auth: dict = Depends(resolve_chat_auth)):
     user_id = _assert_kb_access(auth, payload.knowledge_base_id)
     session = _get_or_create_session(
         db, payload.knowledge_base_id, payload.session_id, payload.question, user_id
@@ -98,8 +98,7 @@ def chat(payload: ChatRequest , db: Session =  Depends(get_db) , user_id: str = 
 
 ## This  is helpful for the SSE base output
 @router.post("/stream")
-def chat_stream(payload: ChatRequest, db: Session = Depends(get_db) , user_id: str = Depends(get_current_user_id) , auth: dict = Depends(resolve_chat_auth),
-):
+def chat_stream(payload: ChatRequest, db: Session = Depends(get_db), auth: dict = Depends(resolve_chat_auth)):
     user_id = _assert_kb_access(auth, payload.knowledge_base_id)
     session = _get_or_create_session(
         db, payload.knowledge_base_id, payload.session_id, payload.question, user_id

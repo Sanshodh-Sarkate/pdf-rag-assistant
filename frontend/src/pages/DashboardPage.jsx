@@ -11,6 +11,7 @@ import {
 import ChatWindow from "../components/chatWindow";
 import FloatingChatWidget from "../components/FloatingChatWidget";
 import SettingsModal from "../components/SettingsModal";
+import ApiKeysModal from "../components/ApiKeysModal";
 import Sidebar from "../components/Sidebar";
 import SourcePanel from "../components/SourcePanel";
 import { useAuth } from "../context/AuthContext";
@@ -22,6 +23,7 @@ export default function DashboardPage() {
   const [sources, setSources] = useState([]);
   const [error, setError] = useState("");
   const [showSettings, setShowSettings] = useState(false);
+  const [showApiKeys, setShowApiKeys] = useState(false);
   const [floatingEnabled, setFloatingEnabled] = useState(() => {
     return localStorage.getItem("floating_chat_enabled") === "true";
   });
@@ -165,6 +167,9 @@ export default function DashboardPage() {
                 <button type="button" className="btn-secondary" onClick={() => setShowSettings(true)}>
                   LLM Settings
                 </button>
+                <button type="button" className="btn-secondary" onClick={() => setShowApiKeys(true)}>
+                  API Keys / Embed
+                </button>
               </div>
             </header>
 
@@ -185,6 +190,14 @@ export default function DashboardPage() {
           llmConfig={llmConfig}
           onSave={handleSaveLlmConfig}
           onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {showApiKeys && selectedKb && (
+        <ApiKeysModal
+          kbId={selectedKb.id}
+          kbName={selectedKb.name}
+          onClose={() => setShowApiKeys(false)}
         />
       )}
 
