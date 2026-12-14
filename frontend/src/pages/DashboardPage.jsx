@@ -104,8 +104,8 @@ export default function DashboardPage() {
     setSources((prev) => [newSource, ...prev]);
   }
 
-  async function handleIngestUrl(url, crawl) {
-    const newSource = await ingestUrl(selectedKbId, url, crawl);
+  async function handleIngestUrl(url, crawl, useBrowser) {
+    const newSource = await ingestUrl(selectedKbId, url, crawl, useBrowser);
     setSources((prev) => [newSource, ...prev]);
   }
 

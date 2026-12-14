@@ -20,6 +20,20 @@ class KnowledgeBaseResponse(BaseModel):
 class UrlIngestRequest(BaseModel):
     url: str = Field(..., examples=["https://example.com"])
     crawl: bool = False
+    use_browser: bool = False  # Use Playwright browser session for JS or login-gated sites
+
+
+class WebLoginRequest(BaseModel):
+    """Request body for opening an interactive browser login window."""
+
+    url: str = Field(..., examples=["https://example.com"])
+
+
+class WebSessionResponse(BaseModel):
+    """Indicates whether a saved browser login session exists for a URL's domain."""
+
+    url: str
+    has_session: bool
 
 
 class SourceResponse(BaseModel):

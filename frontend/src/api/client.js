@@ -102,10 +102,23 @@ export function uploadFile(kbId, file) {
   });
 }
 
-export function ingestUrl(kbId, url, crawl = false) {
+export function ingestUrl(kbId, url, crawl = false, useBrowser = false) {
   return apiRequest(`/api/knowledge-bases/${kbId}/url`, {
     method: "POST",
-    body: JSON.stringify({ url  ,  crawl}),
+    body: JSON.stringify({ url, crawl, use_browser: useBrowser }),
+  });
+}
+
+// Check if a saved browser login session exists for this URL's domain
+export function checkWebSession(url) {
+  return apiRequest(`/api/knowledge-bases/web-session?url=${encodeURIComponent(url)}`);
+}
+
+// Open a browser window on the backend for manual login and save the session
+export function loginToWebsite(url) {
+  return apiRequest("/api/knowledge-bases/web-login", {
+    method: "POST",
+    body: JSON.stringify({ url }),
   });
 }
 
