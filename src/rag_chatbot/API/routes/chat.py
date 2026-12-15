@@ -10,7 +10,7 @@ from rag_chatbot.API.Schemas.chat import (
     ChatResponse,
     ChatSessionResponse,
 )
-from rag_chatbot.API.middleware.auth_middleware import (get_current_user_id)
+from rag_chatbot.API.middleware.auth_middleware import (get_current_user_id , resolve_chat_auth)
 
 from rag_chatbot.chains.rag_chain import create_rag_chain
 from rag_chatbot.database.models import (
@@ -19,6 +19,7 @@ from rag_chatbot.database.models import (
     KnowledgeBase,
     get_db,
     get_session_factory,
+
 )
 
 router = APIRouter(prefix="/api/chat", tags=["Chat"])
@@ -55,7 +56,7 @@ def _get_or_create_session(
     db.refresh(session)
     return session
 
-
+## LOad history 
 def _load_history(db: Session, session_id: str) -> list[tuple[str, str]]:
     rows = (
         db.query(ChatMessage)
@@ -65,9 +66,21 @@ def _load_history(db: Session, session_id: str) -> list[tuple[str, str]]:
     )
     return [("human" if r.role == "user" else "ai", r.content) for r in rows] 
 
+
+def _assert_kb_access(auth: dict, knowledge_base_id: str) -> str:
+    scoped_kb_id = auth.get("scoped_kb_id")
+    if scoped_kb_id and scoped_kb_id != knowledge_base_id:
+        raise HTTPException(
+            status_code=403,
+            detail="API key is not authorized for this knowledge base",
+        )
+    return auth["user_id"]
+
+
 # this is for the  create the normal chat
 @router.post("",response_model=ChatResponse)
-def chat(payload: ChatRequest , db: Session =  Depends(get_db) , user_id: str = Depends(get_current_user_id)):
+def chat(payload: ChatRequest, db: Session = Depends(get_db), auth: dict = Depends(resolve_chat_auth)):
+    user_id = _assert_kb_access(auth, payload.knowledge_base_id)
     session = _get_or_create_session(
         db, payload.knowledge_base_id, payload.session_id, payload.question, user_id
     )
@@ -85,7 +98,8 @@ def chat(payload: ChatRequest , db: Session =  Depends(get_db) , user_id: str = 
 
 ## This  is helpful for the SSE base output
 @router.post("/stream")
-def chat_stream(payload: ChatRequest, db: Session = Depends(get_db) , user_id: str = Depends(get_current_user_id)):
+def chat_stream(payload: ChatRequest, db: Session = Depends(get_db), auth: dict = Depends(resolve_chat_auth)):
+    user_id = _assert_kb_access(auth, payload.knowledge_base_id)
     session = _get_or_create_session(
         db, payload.knowledge_base_id, payload.session_id, payload.question, user_id
     )
