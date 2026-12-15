@@ -55,7 +55,7 @@ def get_current_user_id(
     return user.id
 
 
-
+## authenticate the api key is valid 
 def resolve_chat_auth(
     credentials: HTTPAuthorizationCredentials | None = Depends(security), ## resived credential from header
     x_api_key: str | None = Header(default=None, alias="X-API-Key"),

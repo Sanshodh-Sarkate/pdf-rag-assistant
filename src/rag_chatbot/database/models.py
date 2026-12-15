@@ -151,7 +151,7 @@ def get_engine():
             _engine = create_engine(database_url, pool_pre_ping=True)
     return _engine
 
-
+# This create the session for the db  
 def get_session_factory():
     global _SessionLocal
     if _SessionLocal is None:
@@ -159,6 +159,7 @@ def get_session_factory():
     return _SessionLocal
 
 
+# create the db session for the specific  api request 
 def get_db():
     """FastAPI dependency that yields a database session."""
     db = get_session_factory()()
@@ -167,7 +168,7 @@ def get_db():
     finally:
         db.close()
 
-
+# create the  db table  
 def init_db():
     """Create all application tables if they do not exist."""
     Base.metadata.create_all(bind=get_engine())

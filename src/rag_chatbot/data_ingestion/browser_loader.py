@@ -13,10 +13,13 @@ from pypdf import PdfReader
 
 from rag_chatbot.config import get_data_dir, is_local_mode
 
+# skip this extension  like dont fetch index.png , etc
 SKIP_EXTENSIONS = {
     ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp",
     ".ico", ".zip", ".tar", ".gz", ".mp4", ".mp3", ".css", ".js",
 }
+
+# dont touch the  this  subflow  
 SKIP_NAV_WORDS = (
     "logout", "log out", "sign out", "signout",
     "delete", "remove", "reset", "deactivate",
@@ -99,7 +102,9 @@ def _launch_browser(playwright, headless: bool):
 ## This save and open the browser for the  login  and open only for the  5 min
 def login_and_save_session(url: str, timeout_seconds: int = 300) -> Path:
     """Open a visible browser so the user can log in, then save cookies/localStorage."""
+    ##clean url
     clean_url = url.strip()
+
     session_path = get_session_path(clean_url) ## genarate the  file path based on the domain  
     storage_arg = str(session_path) if session_path.exists() else None
     
@@ -119,6 +124,7 @@ def login_and_save_session(url: str, timeout_seconds: int = 300) -> Path:
             if page.is_closed():
                 break
             try:
+                ## store the session in path 
                 context.storage_state(path=str(session_path))
             except Exception:
                 break
@@ -134,6 +140,7 @@ def login_and_save_session(url: str, timeout_seconds: int = 300) -> Path:
 
     return session_path
 
+# wait until the entire webpage not load  
 
 def _wait_for_spa_render(page) -> None:
     """Wait for client-side SPA redirects, API calls, and loading spinners to settle."""
@@ -215,6 +222,8 @@ def _click_spa_nav_label(page, label: str) -> bool:
         pass
     return False
 
+
+# load the  url and open the broweser
 
 def load_url_with_browser(
     url: str,
