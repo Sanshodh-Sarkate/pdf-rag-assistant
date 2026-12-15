@@ -132,7 +132,7 @@ def check_web_session(
         raise HTTPException(status_code=400, detail="Invalid URL.")
     return WebSessionResponse(url=url.strip(), has_session=has_saved_session(url))
 
-
+# store the session and open browser window  
 @router.post("/web-login", response_model=WebSessionResponse)
 def web_login(
     payload: WebLoginRequest,

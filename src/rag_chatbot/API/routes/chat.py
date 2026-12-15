@@ -66,7 +66,7 @@ def _load_history(db: Session, session_id: str) -> list[tuple[str, str]]:
     )
     return [("human" if r.role == "user" else "ai", r.content) for r in rows] 
 
-
+# This verify the  Kb id are match the raw api key kb id  
 def _assert_kb_access(auth: dict, knowledge_base_id: str) -> str:
     scoped_kb_id = auth.get("scoped_kb_id")
     if scoped_kb_id and scoped_kb_id != knowledge_base_id:
