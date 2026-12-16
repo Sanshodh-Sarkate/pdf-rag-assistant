@@ -226,26 +226,28 @@ def _click_spa_nav_label(page, label: str) -> bool:
 # load the  url and open the broweser
 
 def load_url_with_browser(
-    url: str,
+    url: str, ## webURL
     crawl: bool = False,
     max_depth: int = 2,
     max_page: int = 20,
     cancel_check: Callable[[], bool] | None = None,
 ) -> list[Document]:
     """Load rendered (and optionally authenticated) pages using Playwright."""
-    clean_url, _ = urldefrag(url.strip())
+    clean_url, _ = urldefrag(url.strip()) ## remove fragments and whitespace
+
     allowed_netloc = urlparse(clean_url).netloc.lower()
     session_path = get_session_path(clean_url)
     storage_arg = str(session_path) if session_path.exists() else None
 
-    docs: list[Document] = []
-    visited: set[str] = set()
-    visited_pages = 0
+    docs: list[Document] = [] ## store extract doc
+    visited: set[str] = set() ## marked track url
+    visited_pages = 0  ##count the process pages 
     seen_texts: set[str] = set()
-    seen_pdf_urls: set[str] = set()
+    seen_pdf_urls: set[str] = set() 
     pending_pdfs: list[tuple[str, dict[str, str]]] = []
     queue: deque[tuple[str, int]] = deque([(clean_url, 0)])
-
+  
+  ## open the broser into bg for the crewling the webiste
     with sync_playwright() as p:
         browser = _launch_browser(p, headless=True)
         context = browser.new_context(
@@ -254,6 +256,7 @@ def load_url_with_browser(
         )
         page = context.new_page()
 
+    ## This  function check the  reposne and check where PDFfile is  upladed if yes  add in the seen_pdf_url
         def _on_response(response) -> None:
             """Record any 200 application/pdf response so its text can be extracted."""
             try:
@@ -265,7 +268,7 @@ def load_url_with_browser(
                     pending_pdfs.append((response.url, dict(response.request.headers)))
             except Exception:
                 pass
-
+        ## This detect the pdf from pending pdf and extract the content  
         def _flush_pending_pdfs() -> None:
             """Download and extract text from any detected PDF responses."""
             while pending_pdfs:

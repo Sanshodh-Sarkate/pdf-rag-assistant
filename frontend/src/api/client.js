@@ -105,6 +105,7 @@ export function uploadFile(kbId, file) {
   });
 }
 
+// call the fetch url  api  
 export function ingestUrl(kbId, url, crawl = false, useBrowser = false) {
   return apiRequest(`/api/knowledge-bases/${kbId}/url`, {
     method: "POST",

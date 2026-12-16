@@ -32,6 +32,7 @@ export default function SourcePanel({ sources, onUploadFile, onIngestUrl, onStop
     return () => clearTimeout(timer);
   }, [url]);
 
+
   async function handleFileChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -47,6 +48,7 @@ export default function SourcePanel({ sources, onUploadFile, onIngestUrl, onStop
     }
   }
 
+  // web login
   async function handleWebLogin() {
     if (!url.trim()) {
       setError("Enter a website URL first before logging in.");
