@@ -61,7 +61,7 @@ def _extract_clean_text(html: str) -> str:
         tag.decompose()
     return soup.get_text(separator="\n", strip=True)
 
-
+# This function extract links  from the ppages  
 def _extract_same_origin_links(html: str, base_url: str, allowed_netloc: str) -> list[str]:
     """Collect normalized http(s) links belonging to the same domain."""
     soup = BeautifulSoup(html, "html.parser")
@@ -140,11 +140,12 @@ def login_and_save_session(url: str, timeout_seconds: int = 300) -> Path:
 
     return session_path
 
-# wait until the entire webpage not load  
 
+# wait until the entire webpage not load  
 def _wait_for_spa_render(page) -> None:
     """Wait for client-side SPA redirects, API calls, and loading spinners to settle."""
     try:
+        # get inner text and wait until  8 sec  if charcter < 100
         page.wait_for_function(
             "() => (document.body.innerText || '').trim().length > 100",
             timeout=8000,
@@ -152,6 +153,7 @@ def _wait_for_spa_render(page) -> None:
     except Exception:
         pass
     try:
+        # wait if the innter text contain the some loading face  to 20 sec
         page.wait_for_function(
             "() => !(document.body.innerText || '').toLowerCase().includes('loading')",
             timeout=20000,
@@ -173,7 +175,7 @@ def _wait_for_spa_render(page) -> None:
     except Exception:
         pass
 
-
+# this try to find the lable and nav links   
 def _collect_spa_nav_labels(page) -> list[str]:
     """Collect clickable sidebar/nav item labels (including expanded sub-menus)."""
     labels = page.evaluate(
@@ -272,16 +274,24 @@ def load_url_with_browser(
         def _flush_pending_pdfs() -> None:
             """Download and extract text from any detected PDF responses."""
             while pending_pdfs:
+                # take the  pdf and remove from the pending list  
                 pdf_url, pdf_headers = pending_pdfs.pop(0)
                 try:
+                    ## SEMD REQUEST TO THE  PDF_URL AND  SEND ALSO HEADER WITH  30SEC TIMEOUT
                     resp = context.request.get(pdf_url, headers=pdf_headers, timeout=30000)
+
                     if resp.status != 200:
                         continue
+                    # RETURN THE BINARY DATA SO WE STORE THIS INTO THE FILE OBJECT ND THEN READ THE DATA
                     reader = PdfReader(io.BytesIO(resp.body()))
+
                     for idx, pdf_page in enumerate(reader.pages, start=1):
                         pdf_text = (pdf_page.extract_text() or "").strip()
+                        # CHECK  PDF EXTRACT TEXT  IN THE SEEN TASK  
                         if pdf_text and pdf_text not in seen_texts:
+                            # ADD IN THE SEEN_TEXT
                             seen_texts.add(pdf_text)
+                            # CONVERT THE TEST INTO DOCUMENT
                             docs.append(
                                 Document(
                                     page_content=pdf_text,
@@ -295,10 +305,12 @@ def load_url_with_browser(
                             )
                 except Exception:
                     continue
-
+        ## HERE WE ATTECH THE  EVENT TO THE  PLAYWRITER EVENT : RESPONSE 
         page.on("response", _on_response)
 
         try:
+            # CHECK THE  QUEUE UNTIL  VISITED PAGE  = MAX_PAGE : 20 
+
             while queue and visited_pages < max_page:
                 if cancel_check and cancel_check():
                     break
@@ -310,9 +322,12 @@ def load_url_with_browser(
                 visited_pages += 1
 
                 try:
+                    # this open the new brwoser page  
+                    ## this wit only for the  html loading not  js  loading so  
                     page.goto(current_url, wait_until="domcontentloaded", timeout=25000)
-                    _wait_for_spa_render(page)
-                    _flush_pending_pdfs()
+
+                    _wait_for_spa_render(page)  ## FETCH AND WAIT UNTILE FULL DATA IS  NOT LOADED FOR LIKE THE spa 
+                    _flush_pending_pdfs()   ##FETCH THE TEXT FROM THE  PDF  
                     final_url, _ = urldefrag(page.url)
                     visited.add(final_url)
                     html = page.content()
@@ -332,13 +347,15 @@ def load_url_with_browser(
                             },
                         )
                     )
+                
+
 
                 if crawl and depth < max_depth and visited_pages < max_page:
                     links = _extract_same_origin_links(html, final_url, allowed_netloc)
                     if links:
                         for link in links:
                             if link not in visited:
-                                queue.append((link, depth + 1))
+                                queue.append((link, depth + 1))  ## add the links in Queue
                     elif depth == 0:
                         # Fallback for React/SPA apps that use onClick sidebar/accordion menus
                         nav_queue: deque[str] = deque(_collect_spa_nav_labels(page))
