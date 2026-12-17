@@ -1,5 +1,5 @@
+import hashlib
 import shutil
-
 import threading
 from pathlib import Path
 
@@ -78,22 +78,44 @@ def _process_source_in_background(
             db.commit()
             return
 
-        # split the chunks  
+        # split the chunks and deduplicate before embedding
         chunks = split_documents(docs)
+        # store chunks that are not dupicate    
+        unique_chunks = []  
+
+        unique_ids = []
+        seen_hashes: set[str] = set()
         for chunk in chunks:
+            ## remove whitespace
+            normalized = chunk.page_content.strip()
+            if not normalized:
+                continue
+            # convert the txt into hash 
+            chunk_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+            # check this is in the seen hash 
+            if chunk_hash in seen_hashes:
+                continue
+
+            # if not then add in the seen hash 
+            seen_hashes.add(chunk_hash)
             chunk.metadata["source_id"] = source_id
             chunk.metadata["knowledge_base_id"] = kb_id
+            unique_chunks.append(chunk)
+            ## here we add the unique id to the chunks  
+            unique_ids.append(f"{kb_id}_{chunk_hash}")
 
-        # Store the vector in db 
+        # Store the vector in db
         vector_store = get_vector_store()
 
-        # this coubt chunks and divided into batcjes  
-        for i in range(0, len(chunks), BATCH_SIZE):
+        # Store unique chunks in batches with deterministic IDs to prevent duplicates
+        for i in range(0, len(unique_chunks), BATCH_SIZE):
             if cancel_event.is_set():
                 break
-
-            batch = chunks[i : i + BATCH_SIZE]
-            vector_store.add_documents(batch)
+            # First fetch first 20 from the batch 
+            batch = unique_chunks[i : i + BATCH_SIZE]
+            # assign the betch id to the i to batchsize 
+            batch_ids = unique_ids[i : i + BATCH_SIZE]
+            vector_store.add_documents(batch, ids=batch_ids)
             saved_count += len(batch)
 
             source.chunk_count = saved_count
