@@ -49,8 +49,8 @@ def _process_source_in_background(
     source_id: str,
     kb_id: str,
     target: str,
-    crawl: bool = False,
-    use_browser: bool = False,
+    crawl: bool = True,
+    use_browser: bool = True,
 ) -> None:
     """Load, split, embed, and store a file or URL in PGVector/Chroma in batches."""
     db = get_session_factory()()

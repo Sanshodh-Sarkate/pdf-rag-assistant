@@ -4,8 +4,9 @@ import { checkWebSession, loginToWebsite } from "../api/client";
 export default function SourcePanel({ sources, onUploadFile, onIngestUrl, onStopSource }) {
   const fileInputRef = useRef(null);
   const [url, setUrl] = useState("");
-  const [crawl, setCrawl] = useState(false);
-  const [useBrowser, setUseBrowser] = useState(false);
+  // Crawl and browser/auth are enabled by default in handleUrlSubmit
+  // const [crawl, setCrawl] = useState(false);
+  // const [useBrowser, setUseBrowser] = useState(false);
   const [hasSession, setHasSession] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -24,7 +25,7 @@ export default function SourcePanel({ sources, onUploadFile, onIngestUrl, onStop
       checkWebSession(trimmed)
         .then((res) => {
           setHasSession(Boolean(res.has_session));
-          if (res.has_session) setUseBrowser(true);
+          // if (res.has_session) setUseBrowser(true);
         })
         .catch(() => setHasSession(false));
     }, 400);
@@ -59,7 +60,7 @@ export default function SourcePanel({ sources, onUploadFile, onIngestUrl, onStop
     try {
       const res = await loginToWebsite(url.trim());
       setHasSession(Boolean(res.has_session));
-      setUseBrowser(true);
+      // setUseBrowser(true);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -73,7 +74,7 @@ export default function SourcePanel({ sources, onUploadFile, onIngestUrl, onStop
     setError("");
     setAddingUrl(true);
     try {
-      await onIngestUrl(url.trim(), crawl, useBrowser);
+      await onIngestUrl(url.trim(), true, true);
       setUrl("");
       setHasSession(false);
     } catch (err) {
@@ -109,6 +110,7 @@ export default function SourcePanel({ sources, onUploadFile, onIngestUrl, onStop
             onChange={(e) => setUrl(e.target.value)}
             required
           />
+          {/*
           <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "13px", whiteSpace: "nowrap" }}>
             <input
               type="checkbox"
@@ -125,6 +127,7 @@ export default function SourcePanel({ sources, onUploadFile, onIngestUrl, onStop
             />
             <span>Use Browser / Auth</span>
           </label>
+          */}
           <button
             type="button"
             className="btn-secondary"

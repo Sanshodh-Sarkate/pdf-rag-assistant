@@ -19,8 +19,8 @@ class KnowledgeBaseResponse(BaseModel):
 ## This schema for the url request
 class UrlIngestRequest(BaseModel):
     url: str = Field(..., examples=["https://example.com"])
-    crawl: bool = False
-    use_browser: bool = False  # Use Playwright browser session for JS or login-gated sites
+    crawl: bool = True
+    use_browser: bool = True  # Use Playwright browser session for JS or login-gated sites
 
 ## This for the  webLoging request 
 class WebLoginRequest(BaseModel):

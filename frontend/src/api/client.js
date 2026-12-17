@@ -106,7 +106,7 @@ export function uploadFile(kbId, file) {
 }
 
 // call the fetch url  api  
-export function ingestUrl(kbId, url, crawl = false, useBrowser = false) {
+export function ingestUrl(kbId, url, crawl = true, useBrowser = true) {
   return apiRequest(`/api/knowledge-bases/${kbId}/url`, {
     method: "POST",
     body: JSON.stringify({ url, crawl, use_browser: useBrowser }),
