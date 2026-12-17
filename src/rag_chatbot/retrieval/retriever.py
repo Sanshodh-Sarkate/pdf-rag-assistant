@@ -40,7 +40,7 @@ def retrieve_documents(
             filter={"knowledge_base_id": knowledge_base_id},
         )
          
-        # KEYWORDS  
+        # KEYWORDS   sattva tech company
         keywords = _extract_keywords(query)
         seen_contents: set[str] = set()  ## AVOID THE DUPLICATION  USING SET
         candidates: list[tuple[float, Document]] = []
@@ -59,13 +59,22 @@ def retrieve_documents(
 
             # IF NOT ADD THIS  
             seen_contents.add(normalized)
-             
-            text_lower = normalized.lower()
-            keyword_hits = sum(1 for kw in keywords if kw in text_lower)
-            boosted_score = score + (0.15 * keyword_hits)
-            candidates.append((boosted_score, doc))
 
+            # convert into lower  
+            text_lower = normalized.lower()
+
+            # This check the how many kewords present in the  chuks 
+            keyword_hits = sum(1 for kw in keywords if kw in text_lower)
+
+            # then we  add the extra score to each word that present  in the  chunks 
+            boosted_score = score + (0.15 * keyword_hits)
+
+            # append the bostrap score and doc 
+            candidates.append((boosted_score, doc))
+        
+        ## sort the highest to lower
         candidates.sort(key=lambda item: item[0], reverse=True)
+        # start the loop and skip the score just take first 8 and return
         relevant_documents = [doc for _, doc in candidates[:k]]
 
         print(f"Relevant Documents: {len(relevant_documents)}")
